@@ -482,8 +482,28 @@
         </div>
 
         <div class="volume-row">
+          <div class="music-trim-header">
+            <label class="field-sublabel" for="range-firework-volume">
+              🎆 ระดับเสียงพลุ: <strong id="firework-volume-label">65%</strong>
+            </label>
+            <button id="btn-test-firework-sound" type="button" class="mini-gold-btn" style="padding: 4px 10px; font-size: 0.74rem;">
+              💥 ลองฟังเสียงพลุ
+            </button>
+          </div>
+          <input
+            id="range-firework-volume"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value="65"
+            class="volume-slider"
+          />
+        </div>
+
+        <div class="volume-row">
           <label class="field-sublabel" for="range-music-volume">
-            ระดับเสียงเพลง: <strong id="music-volume-label">45%</strong>
+            🎵 ระดับเสียงเพลง: <strong id="music-volume-label">45%</strong>
           </label>
           <input
             id="range-music-volume"
