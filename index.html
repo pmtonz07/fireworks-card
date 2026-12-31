@@ -483,11 +483,18 @@
       <div class="editor-section editor-section--share">
         <label class="editor-label">ส่งต่อการ์ดให้คนพิเศษ</label>
         <div class="share-actions">
-          <button id="btn-export-html" type="button" class="secondary-btn">
-            ⬇ ดาวน์โหลดเป็นไฟล์การ์ดพร้อมส่ง (.html)
+          <button id="btn-copy-link" type="button" class="primary-share-btn">
+            🔗 สร้างลิงก์แชร์สั้น (รองรับรูปคู่ + MP3)
           </button>
-          <button id="btn-copy-link" type="button" class="secondary-btn">
-            🔗 คัดลอกลิงก์แชร์ (สำหรับเว็บที่อัปโหลดแล้ว)
+          <div class="share-link-result" id="share-link-result" hidden>
+            <p class="share-link-caption">พร้อมส่งเข้า LINE / แชทได้เลย (ฝั่งผู้รับจะไม่เห็นปุ่มแก้ไข):</p>
+            <div class="inline-action-row">
+              <input id="input-share-url" type="text" class="text-input" readonly />
+              <button id="btn-copy-generated-url" type="button" class="mini-gold-btn">คัดลอก</button>
+            </div>
+          </div>
+          <button id="btn-export-html" type="button" class="secondary-btn">
+            ⬇ ดาวน์โหลดเป็นไฟล์การ์ดออฟไลน์ (.html)
           </button>
           <button id="btn-reset-default" type="button" class="danger-ghost-btn">
             คืนค่าเริ่มต้นทั้งหมด
