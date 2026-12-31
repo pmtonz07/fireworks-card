@@ -458,23 +458,24 @@
           ? ['#fff3c4', '#ffd166', '#f59e0b']
           : palette;
 
-      // Flash glow particle
+      // Huge atmospheric night-sky glow flash lighting up the sky around the explosion
+      const viewScale = Math.max(0.55, Math.min(1.55, Math.min(this.width, this.height) / 680));
       this.particles.push({
         x,
         y,
         vx: 0,
         vy: 0,
         life: 0,
-        maxLife: 0.24,
+        maxLife: 0.42,
         color: effectivePalette[0],
-        size: 38 * scale,
+        size: 195 * viewScale * scale,
         isFlash: true
       });
 
-      // Parametric Heart Shell
+      // Parametric Heart Shell (giant full-sky scale!)
       if (style === 'heart') {
-        const count = this.width < 600 ? 48 : 66;
-        const speedScale = 11.2 * scale;
+        const count = this.width < 600 ? 54 : 76;
+        const speedScale = 22 * viewScale * scale;
         for (let i = 0; i < count; i++) {
           const t = (i / count) * Math.PI * 2;
           const hx = 16 * Math.pow(Math.sin(t), 3);
@@ -490,33 +491,34 @@
             y,
             vx: hx * speedScale * spread,
             vy: hy * speedScale * spread,
-            drag: 0.952,
-            gravity: 54,
+            drag: 0.964,
+            gravity: 68,
             life: 0,
-            maxLife: 1.45 + Math.random() * 0.45,
+            maxLife: 1.65 + Math.random() * 0.45,
             color: effectivePalette[i % effectivePalette.length],
-            size: 2.4 + Math.random() * 1.1,
+            size: 2.8 + Math.random() * 1.2,
             twinkle: true,
+            longRay: true,
             trail: [],
-            trailMax: 10
+            trailMax: 18
           });
         }
         if (this.onBurst) this.onBurst(style);
         return;
       }
 
-      // Parametric 5-Pointed Star Shell
+      // Parametric 5-Pointed Star Shell (giant full-sky scale!)
       if (style === 'star') {
         const spikes = 5;
-        const outerR = 220 * scale;
-        const innerR = 96 * scale;
+        const outerR = 440 * viewScale * scale;
+        const innerR = 195 * viewScale * scale;
         const verts = [];
         for (let i = 0; i < spikes * 2; i++) {
           const r = i % 2 === 0 ? outerR : innerR;
           const a = (i * Math.PI) / spikes - Math.PI / 2;
           verts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
         }
-        const segSteps = this.width < 600 ? 5 : 7;
+        const segSteps = this.width < 600 ? 6 : 8;
         for (let i = 0; i < verts.length; i++) {
           const a = verts[i];
           const b = verts[(i + 1) % verts.length];
@@ -529,15 +531,16 @@
               y,
               vx,
               vy,
-              drag: 0.955,
-              gravity: 62,
+              drag: 0.965,
+              gravity: 75,
               life: 0,
-              maxLife: 1.35 + Math.random() * 0.45,
+              maxLife: 1.55 + Math.random() * 0.45,
               color: effectivePalette[(i + s) % effectivePalette.length],
-              size: 2.3 + Math.random() * 1.1,
+              size: 2.7 + Math.random() * 1.2,
               twinkle: true,
+              longRay: true,
               trail: [],
-              trailMax: 10
+              trailMax: 18
             });
           }
         }
@@ -545,35 +548,34 @@
         return;
       }
 
-      // Grand Full-Sky Multi-Layer Chrysanthemum / Willow / Pistil Burst (inspired by reference video!)
+      // GIANT Full-Sky Hanabi / New Year's Eve Shell (spans 65%-85% of viewport like the reference video!)
       const isMobile = this.width < 600;
-      const grandScale = (isMobile ? 1.18 : 1.52) * scale;
-      const baseCount = style === 'willow' ? 84 : style === 'ring' ? 60 : 96;
-      const count = Math.floor(baseCount * (isMobile ? 0.68 : 1));
+      const grandScale = viewScale * scale;
+      const baseCount = style === 'willow' ? 112 : style === 'ring' ? 76 : 126;
+      const count = Math.floor(baseCount * (isMobile ? 0.65 : 1));
       const isMultiRainbow = Math.random() < 0.2 && style !== 'willow';
-      const hasPistilCore = (style === 'chrysanthemum' || style === 'double' || style === 'willow') && Math.random() < 0.72;
+      const hasPistilCore = style !== 'ring' && Math.random() < 0.82;
 
-      // Bigger radiant explosion bloom flash
-      this.particles[this.particles.length - 1].size = 76 * grandScale;
-
-      // Outer sweeping luminous rays with long curved trails
+      // Outer sweeping giant luminous rays with long curved ribbons
       for (let i = 0; i < count; i++) {
         const angle =
           style === 'ring'
-            ? (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.05
-            : (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
+            ? (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.04
+            : (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.16;
 
         let speed;
         if (style === 'ring') {
-          speed = (210 + Math.random() * 32) * grandScale;
+          speed = (490 + Math.random() * 65) * grandScale;
         } else if (style === 'willow') {
-          speed = (105 + Math.random() * 195) * grandScale;
+          // Wide sweeping golden/blue willow umbrella reaching across the entire sky
+          const layer = Math.pow(Math.random(), 0.35);
+          speed = (240 + layer * 440) * grandScale;
         } else if (style === 'double') {
-          speed = (i % 2 === 0 ? 235 + Math.random() * 45 : 130 + Math.random() * 35) * grandScale;
+          speed = (i % 2 === 0 ? 540 + Math.random() * 100 : 300 + Math.random() * 75) * grandScale;
         } else {
-          // Layered spherical shell distribution (looks 3D & full!)
-          const layer = Math.pow(Math.random(), 0.42);
-          speed = (110 + layer * 175) * grandScale;
+          // Full 3D spherical giant chrysanthemum burst
+          const layer = Math.pow(Math.random(), 0.38);
+          speed = (260 + layer * 410) * grandScale;
         }
 
         let color;
@@ -591,41 +593,42 @@
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          drag: style === 'willow' ? 0.964 : 0.958,
-          gravity: style === 'willow' ? 142 : 92,
+          drag: style === 'willow' ? 0.971 : 0.967,
+          gravity: style === 'willow' ? 165 : 108,
           life: 0,
-          maxLife: (style === 'willow' ? 1.85 : 1.38) + Math.random() * 0.5,
+          maxLife: (style === 'willow' ? 2.15 : 1.68) + Math.random() * 0.55,
           color,
-          size: (style === 'willow' ? 2.4 : 2.3) + Math.random() * 1.15,
-          twinkle: style === 'willow' || Math.random() < 0.42,
+          size: (style === 'willow' ? 3.1 : 2.95) + Math.random() * 1.25,
+          twinkle: style === 'willow' || Math.random() < 0.45,
           longRay: true,
           trail: [],
-          trailMax: style === 'willow' ? 28 : 22
+          trailMax: style === 'willow' ? 34 : 26
         });
       }
 
-      // Contrasting luminous inner Pistil core sphere (like the pink/violet core inside gold rays in the video!)
+      // Dense luminous inner Pistil flower sphere (like the glowing lavender/pink bloom inside giant gold rays in 00:06!)
       if (hasPistilCore) {
         const corePalette = this.randomPalette();
-        const coreCount = isMobile ? 28 : 44;
+        const coreCount = isMobile ? 42 : 68;
         for (let i = 0; i < coreCount; i++) {
-          const angle = (i / coreCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
-          const speed = (48 + Math.random() * 82) * grandScale;
+          const angle = (i / coreCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+          const layer = Math.pow(Math.random(), 0.45);
+          const speed = (100 + layer * 220) * grandScale;
           this.particles.push({
             x,
             y,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
-            drag: 0.948,
-            gravity: 54,
+            drag: 0.956,
+            gravity: 66,
             life: 0,
-            maxLife: 0.92 + Math.random() * 0.35,
+            maxLife: 1.15 + Math.random() * 0.4,
             color: corePalette[i % corePalette.length],
-            size: 2.0 + Math.random() * 0.9,
+            size: 2.5 + Math.random() * 1.0,
             twinkle: true,
             longRay: true,
             trail: [],
-            trailMax: 9
+            trailMax: 16
           });
         }
       }
@@ -653,7 +656,7 @@
 
     update(dt) {
       // Spawn festive New Year's Eve fireworks (lively rhythmic waves, balanced & never overwhelming)
-      const maxParticles = this.width < 600 ? 520 : 960;
+      const maxParticles = this.width < 600 ? 820 : 1480;
       if (!this.reducedMotion && !this.paused && this.intensity > 0) {
         this.launchCooldown -= dt;
         if (this.launchCooldown <= 0 && this.particles.length < maxParticles) {
