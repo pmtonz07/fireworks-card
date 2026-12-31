@@ -90,6 +90,9 @@
     labelMusicEnd: document.getElementById('label-music-end'),
     inputMusicStart: document.getElementById('input-music-start'),
     inputMusicEnd: document.getElementById('input-music-end'),
+    rangeFireworkVolume: document.getElementById('range-firework-volume'),
+    fireworkVolumeLabel: document.getElementById('firework-volume-label'),
+    btnTestFireworkSound: document.getElementById('btn-test-firework-sound'),
     rangeMusicVolume: document.getElementById('range-music-volume'),
     musicVolumeLabel: document.getElementById('music-volume-label'),
     btnExportHtml: document.getElementById('btn-export-html'),
@@ -338,6 +341,7 @@
       gridSize: cfg.gridSize,
       enableCountdown: cfg.enableCountdown,
       countdownLang: cfg.countdownLang,
+      fireworkVolume: cfg.fireworkVolume !== undefined ? cfg.fireworkVolume : 0.65,
       musicPreset: cfg.musicPreset === 'custom' && !(cfg.customMusicDataUrl || '').startsWith('http') ? 'auld' : cfg.musicPreset,
       youtubeVideoId: cfg.youtubeVideoId || '',
       youtubeStartSeconds: cfg.musicStartSeconds || cfg.youtubeStartSeconds || 0,
@@ -440,6 +444,7 @@
     fireworks.setTheme(config.theme || 'midnight-violet');
     fireworks.setSkyStyle(config.skyFireworkStyle || 'mix');
     sound.setCountdownLang(config.countdownLang || 'th');
+    sound.setFireworkVolume(config.fireworkVolume !== undefined ? config.fireworkVolume : 0.65);
     const startSec = Number(config.musicStartSeconds ?? config.youtubeStartSeconds ?? 0) || 0;
     const endSec = Number(config.musicEndSeconds || 0) || 0;
     sound.configureMusic({
@@ -773,6 +778,9 @@
     el.checkboxCountdown.checked = Boolean(config.enableCountdown);
     el.selectCountdownLang.value = config.countdownLang || 'th';
     el.selectMusicPreset.value = config.musicPreset || 'auld';
+    const fwPct = Math.round((config.fireworkVolume !== undefined ? config.fireworkVolume : 0.65) * 100);
+    el.rangeFireworkVolume.value = String(fwPct);
+    el.fireworkVolumeLabel.textContent = fwPct === 0 ? 'ปิด (0%)' : `${fwPct}%`;
     const volPct = Math.round((config.musicVolume !== undefined ? config.musicVolume : 0.45) * 100);
     el.rangeMusicVolume.value = String(volPct);
     el.musicVolumeLabel.textContent = `${volPct}%`;
@@ -813,6 +821,7 @@
     config.musicStartSeconds = parsedStart;
     config.youtubeStartSeconds = parsedStart;
     config.musicEndSeconds = parsedEnd > parsedStart ? parsedEnd : 0;
+    config.fireworkVolume = Number(el.rangeFireworkVolume.value) / 100;
     config.musicVolume = Number(el.rangeMusicVolume.value) / 100;
   }
 
@@ -1610,6 +1619,32 @@
     syncMusicStatusUI();
     saveConfigToStorage();
     showToast('ลบเพลงที่ตั้งไว้แล้ว');
+  });
+
+  el.rangeFireworkVolume.addEventListener('input', () => {
+    const pct = Number(el.rangeFireworkVolume.value);
+    el.fireworkVolumeLabel.textContent = pct === 0 ? 'ปิด (0%)' : `${pct}%`;
+    config.fireworkVolume = pct / 100;
+    sound.setFireworkVolume(config.fireworkVolume);
+    scheduleSaveConfig();
+  });
+
+  el.btnTestFireworkSound.addEventListener('click', () => {
+    const pct = Number(el.rangeFireworkVolume.value);
+    config.fireworkVolume = pct / 100;
+    sound.setFireworkVolume(config.fireworkVolume);
+    if (pct === 0) {
+      showToast('เสียงพลุถูกตั้งเป็น 0% (ปิดอยู่) ลองเลื่อนแถบขึ้นเพื่อฟังครับ');
+      return;
+    }
+    if (!sound.enabled) {
+      sound.setEnabled(true);
+      userMutedSound = false;
+      el.soundIcon.textContent = '🔊';
+      el.btnSound.setAttribute('aria-pressed', 'true');
+    }
+    sound.playFireworkLaunch();
+    setTimeout(() => sound.playFireworkBurst('text'), 360);
   });
 
   el.rangeMusicVolume.addEventListener('input', () => {
