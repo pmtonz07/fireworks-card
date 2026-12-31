@@ -864,6 +864,55 @@
       }
     }
 
+    playSparklerBurn(durationSec = 2.6) {
+      if (!this.enabled) return;
+      const ctx = this.ensureContext();
+      if (!ctx || !this.whiteNoiseBuffer) return;
+      const now = ctx.currentTime;
+      const out = this.masterCompressor || ctx.destination;
+
+      // 1. Continuous sparkling sizzle fizz (high-passed noise)
+      const sizzle = ctx.createBufferSource();
+      sizzle.buffer = this.whiteNoiseBuffer;
+      sizzle.loop = true;
+
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(5200, now);
+      hp.Q.value = 0.9;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.12);
+      gain.gain.setValueAtTime(0.05, now + Math.max(0.2, durationSec - 0.35));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+      sizzle.connect(hp);
+      hp.connect(gain);
+      gain.connect(out);
+      sizzle.start(now);
+      sizzle.stop(now + durationSec + 0.05);
+
+      // 2. Rapid bright sparkler crackle pops along the burn
+      const pops = Math.floor(durationSec * 14);
+      for (let i = 0; i < pops; i++) {
+        const offset = 0.05 + (i / pops) * (durationSec - 0.15) + Math.random() * 0.05;
+        const pop = ctx.createBufferSource();
+        pop.buffer = this.whiteNoiseBuffer;
+        const pf = ctx.createBiquadFilter();
+        pf.type = 'highpass';
+        pf.frequency.value = 3400 + Math.random() * 3200;
+        const pg = ctx.createGain();
+        pg.gain.setValueAtTime(0.0001, now + offset);
+        pg.gain.linearRampToValueAtTime(0.03 + Math.random() * 0.04, now + offset + 0.002);
+        pg.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.018);
+        pop.connect(pf);
+        pf.connect(pg);
+        pg.connect(out);
+        pop.start(now + offset, Math.random() * 1.2, 0.03);
+      }
+    }
+
     playChime(freq = 659.25, duration = 0.22, volume = 0.07) {
       if (!this.enabled) return;
       const ctx = this.ensureContext();
