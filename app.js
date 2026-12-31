@@ -1345,7 +1345,7 @@
     });
   });
 
-  // Test name firework right from the editor!
+  // Test name firework right from the editor: full-screen dead-center bright preview, then auto-reopen editor!
   el.btnTestNameFirework.addEventListener('click', () => {
     readEditorIntoConfig();
     saveConfigToStorage();
@@ -1355,30 +1355,30 @@
       el.inputFireworkName.focus();
       return;
     }
-    fireworks.clearTextFirework();
+
+    const prevStage = currentStage || 'opening';
     const style = config.fireworkNameStyle || 'classic';
-    if (window.innerWidth < 760) {
-      closeEditor();
-      setStage(null);
-      fireworks.launchTextFirework(name, {
-        x: window.innerWidth * 0.5,
-        y: window.innerHeight * 0.38,
-        style
-      });
-      schedule(() => {
-        showOpeningStage();
-      }, 4250);
-    } else {
-      // Launch in the open night-sky area to the left of the drawer
-      const openSkyW = Math.max(240, window.innerWidth - 440);
-      fireworks.launchTextFirework(name, {
-        x: openSkyW * 0.5,
-        y: window.innerHeight * 0.36,
-        maxWidth: Math.max(200, openSkyW - 48),
-        style
-      });
-      showToast(`กำลังยิงพลุชื่อ “${name}” ✨`);
-    }
+
+    clearTimers();
+    fireworks.clearTextFirework();
+    // Temporarily close drawer & clear stage so the firework bursts dead-center at full brightness (zero overlap!)
+    el.drawerBackdrop.classList.remove('is-open');
+    el.editorDrawer.classList.remove('is-open');
+    el.editorDrawer.setAttribute('aria-hidden', 'true');
+    setStage(null);
+    fireworks.setPaused(false);
+    fireworks.setIntensity(0.2);
+
+    fireworks.launchTextFirework(name, {
+      x: window.innerWidth * 0.5,
+      y: window.innerHeight * 0.44,
+      style
+    });
+
+    schedule(() => {
+      setStage(prevStage);
+      openEditor();
+    }, 3950);
   });
 
   // Name firework style picker
@@ -1388,17 +1388,6 @@
     config.fireworkNameStyle = btn.dataset.nameStyle;
     syncThemeSelectionUI();
     saveConfigToStorage();
-    // On wide desktop screens, immediately preview the newly selected name firework style on the left sky!
-    if (window.innerWidth >= 760 && (config.fireworkName || '').trim()) {
-      fireworks.clearTextFirework();
-      const openSkyW = Math.max(240, window.innerWidth - 440);
-      fireworks.launchTextFirework(config.fireworkName.trim(), {
-        x: openSkyW * 0.5,
-        y: window.innerHeight * 0.36,
-        maxWidth: Math.max(200, openSkyW - 48),
-        style: config.fireworkNameStyle
-      });
-    }
   });
 
   // Sky firework style picker
@@ -1409,11 +1398,6 @@
     fireworks.setSkyStyle(config.skyFireworkStyle);
     syncThemeSelectionUI();
     saveConfigToStorage();
-    // On wide desktop screens, launch a sample burst in the open left sky so user sees the pattern immediately!
-    if (window.innerWidth >= 760) {
-      const openSkyW = Math.max(240, window.innerWidth - 440);
-      fireworks.launchRocket(openSkyW * 0.5, window.innerHeight * 0.34);
-    }
   });
 
   // Occasion templates
