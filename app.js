@@ -386,6 +386,13 @@
       }
       img.onload = () => {
         loadedImage = img;
+        // Dynamically adapt Polaroid & card frame aspect ratio to match portrait / square / landscape photos cleanly!
+        const iw = img.naturalWidth || img.width || 5;
+        const ih = img.naturalHeight || img.height || 4;
+        const ratio = Math.max(0.5, Math.min(1.85, iw / Math.max(1, ih)));
+        document.documentElement.style.setProperty('--photo-aspect', ratio.toFixed(4));
+        document.body.classList.toggle('is-portrait-photo', ratio < 0.88);
+
         el.polaroidRevealImg.src = src;
         el.cardPolaroidImg.src = src;
         el.editorPhotoPreview.src = src;
