@@ -94,6 +94,9 @@
     musicVolumeLabel: document.getElementById('music-volume-label'),
     btnExportHtml: document.getElementById('btn-export-html'),
     btnCopyLink: document.getElementById('btn-copy-link'),
+    shareLinkResult: document.getElementById('share-link-result'),
+    inputShareUrl: document.getElementById('input-share-url'),
+    btnCopyGeneratedUrl: document.getElementById('btn-copy-generated-url'),
     btnResetDefault: document.getElementById('btn-reset-default'),
     btnPreviewCardNow: document.getElementById('btn-preview-card-now'),
     btnSaveReplay: document.getElementById('btn-save-replay')
@@ -164,16 +167,127 @@
       Object.assign(base, hashData);
     }
 
-    // View-only mode check (?view=1 or embedded recipient mode unless ?edit=1)
+    // View-only mode check (?view=1, ?c=<cardId>, or embedded recipient mode unless ?edit=1)
     const params = new URLSearchParams(window.location.search);
+    const hasCloudCard = Boolean(params.get('c'));
     const isViewOnly =
       params.get('view') === '1' ||
+      (hasCloudCard && params.get('edit') !== '1') ||
       (window.__RECIPIENT_VIEW_ONLY__ && params.get('edit') !== '1');
     if (isViewOnly) {
       document.body.classList.add('view-only');
     }
 
     return base;
+  }
+
+  /* ------------------------------------------------------------------------
+     Supabase Cloud Card Save / Load (Short Links with Photo + MP3 Support!)
+     ------------------------------------------------------------------------ */
+  function getSupabaseConfig() {
+    const cfg = window.SUPABASE_CONFIG;
+    if (!cfg || !cfg.url || !cfg.publishableKey) return null;
+    return cfg;
+  }
+
+  function generateCardSlug(length = 10) {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const arr = new Uint8Array(length);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    let out = '';
+    for (let i = 0; i < length; i++) out += chars[arr[i] % chars.length];
+    return out;
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const match = String(dataUrl).match(/^data:([^;]+);base64,(.+)$/);
+    if (!match) return null;
+    const mime = match[1];
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  }
+
+  function mimeToExt(mime, fallback) {
+    const map = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'audio/mpeg': 'mp3',
+      'audio/mp3': 'mp3',
+      'audio/mp4': 'm4a',
+      'audio/x-m4a': 'm4a',
+      'audio/wav': 'wav',
+      'audio/x-wav': 'wav',
+      'audio/ogg': 'ogg',
+      'audio/aac': 'aac',
+      'audio/webm': 'webm'
+    };
+    return map[(mime || '').toLowerCase()] || fallback;
+  }
+
+  async function uploadBlobToSupabase(sb, objectPath, blob) {
+    const uploadUrl = `${sb.url}/storage/v1/object/${sb.bucket}/${objectPath}`;
+    const res = await fetch(uploadUrl, {
+      method: 'POST',
+      headers: {
+        apikey: sb.publishableKey,
+        Authorization: `Bearer ${sb.publishableKey}`,
+        'Content-Type': blob.type || 'application/octet-stream'
+      },
+      body: blob
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`Upload failed (${res.status}): ${errText}`);
+    }
+    return `${sb.url}/storage/v1/object/public/${sb.bucket}/${objectPath}`;
+  }
+
+  async function loadCloudCardIfPresent() {
+    const params = new URLSearchParams(window.location.search);
+    const cardId = (params.get('c') || '').trim();
+    if (!cardId || !/^[A-Za-z0-9_-]{6,24}$/.test(cardId)) return false;
+
+    const sb = getSupabaseConfig();
+    if (!sb) return false;
+
+    try {
+      const endpoint = `${sb.url}/rest/v1/cards?id=eq.${encodeURIComponent(cardId)}&select=config,photo_url,music_url`;
+      const res = await fetch(endpoint, {
+        headers: {
+          apikey: sb.publishableKey,
+          Authorization: `Bearer ${sb.publishableKey}`
+        }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length === 0) {
+        showToast('ไม่พบการ์ดจากลิงก์นี้ แสดงการ์ดตัวอย่างแทนครับ');
+        return false;
+      }
+      const row = rows[0];
+      const merged = Object.assign({}, window.DEFAULT_CARD_CONFIG, row.config || {});
+      if (row.photo_url) {
+        merged.customImageDataUrl = row.photo_url;
+      }
+      if (row.music_url) {
+        merged.customMusicDataUrl = row.music_url;
+        merged.musicPreset = 'custom';
+      }
+      config = merged;
+      return true;
+    } catch (_) {
+      showToast('ไม่สามารถโหลดการ์ดจากอินเทอร์เน็ตได้ ลองรีเฟรชใหม่อีกครั้งนะครับ');
+      return false;
+    }
   }
 
   function saveConfigToStorage() {
@@ -267,6 +381,9 @@
     return new Promise((resolve) => {
       const src = getActiveImageSrc();
       const img = new Image();
+      if (/^https?:\/\//i.test(src)) {
+        img.crossOrigin = 'anonymous';
+      }
       img.onload = () => {
         loadedImage = img;
         el.polaroidRevealImg.src = src;
@@ -276,6 +393,7 @@
       };
       img.onerror = () => {
         const fallback = window.CARD_PRESET_ARTWORKS.sunset.dataUrl;
+        img.crossOrigin = null;
         img.src = fallback;
       };
       img.src = src;
@@ -1000,24 +1118,119 @@
     return '';
   }
 
-  function copyShareLink() {
+  async function copyShareLink() {
     readEditorIntoConfig();
     saveConfigToStorage();
-    const encoded = encodeConfigToHash(config);
+
+    const sb = getSupabaseConfig();
     const baseUrl = `${window.location.origin}${window.location.pathname}`;
-    const shareUrl = `${baseUrl}?view=1#data=${encoded}`;
 
-    const note = config.customImageDataUrl
-      ? 'คัดลอกลิงก์แล้ว! (หากใช้รูปที่อัปโหลดเอง แนะนำใช้ปุ่มดาวน์โหลดไฟล์ .html แทน)'
-      : 'คัดลอกลิงก์แชร์การ์ดเรียบร้อยแล้ว!';
+    if (!sb) {
+      const encoded = encodeConfigToHash(config);
+      const shareUrl = `${baseUrl}?view=1#data=${encoded}`;
+      presentShareUrl(shareUrl, 'คัดลอกลิงก์แชร์การ์ดเรียบร้อยแล้ว!');
+      return;
+    }
 
+    const origLabel = el.btnCopyLink.textContent;
+    el.btnCopyLink.disabled = true;
+    el.btnCopyLink.textContent = '⏳ กำลังอัปโหลดรูป/เพลงและสร้างลิงก์...';
+
+    try {
+      const cardId = generateCardSlug(10);
+      let photoUrl = null;
+      let musicUrl = null;
+
+      // 1. Upload custom photo if present as Data URL (or reuse existing cloud URL)
+      if (config.customImageDataUrl) {
+        if (config.customImageDataUrl.startsWith('data:')) {
+          const photoBlob = dataUrlToBlob(config.customImageDataUrl);
+          if (photoBlob) {
+            const ext = mimeToExt(photoBlob.type, 'jpg');
+            photoUrl = await uploadBlobToSupabase(sb, `${cardId}/photo.${ext}`, photoBlob);
+          }
+        } else if (/^https?:\/\//i.test(config.customImageDataUrl)) {
+          photoUrl = config.customImageDataUrl;
+        }
+      }
+
+      // 2. Upload custom MP3/audio if selected & present as Data URL (up to 10 MB)
+      if (config.musicPreset === 'custom' && config.customMusicDataUrl) {
+        if (config.customMusicDataUrl.startsWith('data:')) {
+          const musicBlob = dataUrlToBlob(config.customMusicDataUrl);
+          if (musicBlob) {
+            if (musicBlob.size > 10 * 1024 * 1024) {
+              throw new Error('MUSIC_TOO_LARGE');
+            }
+            const ext = mimeToExt(musicBlob.type, 'mp3');
+            el.btnCopyLink.textContent = '⏳ กำลังอัปโหลดไฟล์เพลง MP3...';
+            musicUrl = await uploadBlobToSupabase(sb, `${cardId}/music.${ext}`, musicBlob);
+          }
+        } else if (/^https?:\/\//i.test(config.customMusicDataUrl)) {
+          musicUrl = config.customMusicDataUrl;
+        }
+      }
+
+      // 3. Save card metadata & text config to Supabase Postgres
+      el.btnCopyLink.textContent = '⏳ กำลังบันทึกการ์ดและสร้างลิงก์สั้น...';
+      const cleanConfig = Object.assign({}, config);
+      delete cleanConfig.customImageDataUrl;
+      delete cleanConfig.customMusicDataUrl;
+
+      const saveRes = await fetch(`${sb.url}/rest/v1/cards`, {
+        method: 'POST',
+        headers: {
+          apikey: sb.publishableKey,
+          Authorization: `Bearer ${sb.publishableKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal'
+        },
+        body: JSON.stringify({
+          id: cardId,
+          config: cleanConfig,
+          photo_url: photoUrl,
+          music_url: musicUrl
+        })
+      });
+
+      if (!saveRes.ok) {
+        const errText = await saveRes.text().catch(() => '');
+        throw new Error(`Save failed (${saveRes.status}): ${errText}`);
+      }
+
+      // Always prefer the live public base URL (or current origin)
+      const shortUrl = `${baseUrl}?c=${cardId}`;
+      presentShareUrl(shortUrl, 'สร้างและคัดลอกลิงก์แชร์สั้นเรียบร้อย! พร้อมส่งเข้า LINE ได้เลย 💌');
+    } catch (err) {
+      if (err && err.message === 'MUSIC_TOO_LARGE') {
+        showToast('ไฟล์เพลงมีขนาดเกิน 10 MB กรุณาลดขนาดไฟล์หรือตัดเฉพาะท่อนฮุกครับ');
+      } else {
+        // Fallback to URL hash if offline / network issue
+        const encoded = encodeConfigToHash(config);
+        const fallbackUrl = `${baseUrl}?view=1#data=${encoded}`;
+        presentShareUrl(
+          fallbackUrl,
+          'อัปโหลดขึ้นคลาวด์ไม่สำเร็จ (อาจไม่มีเน็ต) — คัดลอกลิงก์แบบข้อความแทนให้แล้วครับ'
+        );
+      }
+    } finally {
+      el.btnCopyLink.disabled = false;
+      el.btnCopyLink.textContent = origLabel;
+    }
+  }
+
+  function presentShareUrl(shareUrl, successMsg) {
+    el.shareLinkResult.hidden = false;
+    el.inputShareUrl.value = shareUrl;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard
         .writeText(shareUrl)
-        .then(() => showToast(note))
-        .catch(() => fallbackCopy(shareUrl, note));
+        .then(() => showToast(successMsg))
+        .catch(() => {
+          fallbackCopy(shareUrl, successMsg);
+        });
     } else {
-      fallbackCopy(shareUrl, note);
+      fallbackCopy(shareUrl, successMsg);
     }
   }
 
@@ -1499,6 +1712,11 @@
 
   el.btnExportHtml.addEventListener('click', exportStandaloneHTML);
   el.btnCopyLink.addEventListener('click', copyShareLink);
+  el.btnCopyGeneratedUrl.addEventListener('click', () => {
+    const val = el.inputShareUrl.value.trim();
+    if (!val) return;
+    presentShareUrl(val, 'คัดลอกลิงก์แชร์เรียบร้อยแล้ว! 💌');
+  });
 
   el.btnResetDefault.addEventListener('click', () => {
     sound.stopMusic();
@@ -1554,8 +1772,11 @@
     }
   });
 
-  // Boot!
+  // Boot! (Load cloud card first if ?c=<id> is in URL)
   buildArtworkPresetsUI();
   fireworks.start();
-  startExperience();
+  (async () => {
+    await loadCloudCardIfPresent();
+    startExperience();
+  })();
 })();
