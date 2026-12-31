@@ -23,6 +23,8 @@
     introSubtitle: document.getElementById('intro-subtitle'),
     introButtonLabel: document.getElementById('intro-button-label'),
     btnBeginExperience: document.getElementById('btn-begin-experience'),
+    sparklerBox: document.getElementById('sparkler-box'),
+    sparklerCanvas: document.getElementById('sparkler-canvas'),
     countdownNum: document.getElementById('countdown-number'),
     countdownRing: document.getElementById('countdown-ring'),
     openingTitle: document.getElementById('opening-title'),
@@ -56,6 +58,7 @@
     inputPhotoFile: document.getElementById('input-photo-file'),
     artworkPresets: document.getElementById('artwork-presets'),
     checkboxIntro: document.getElementById('checkbox-intro'),
+    checkboxSparkler: document.getElementById('checkbox-sparkler'),
     inputIntroTitle: document.getElementById('input-intro-title'),
     inputIntroSubtitle: document.getElementById('input-intro-subtitle'),
     inputIntroBtn: document.getElementById('input-intro-btn'),
@@ -324,6 +327,7 @@
     // Only include text/theme/preset fields in URL hash so URL stays compact
     const compact = {
       enableIntro: cfg.enableIntro,
+      enableSparkler: cfg.enableSparkler,
       introTitle: cfg.introTitle,
       introSubtitle: cfg.introSubtitle,
       introButtonText: cfg.introButtonText,
@@ -412,6 +416,492 @@
   }
 
   /* ------------------------------------------------------------------------
+     Interactive Sparkler Lighting Controller (จุดไฟเย็น — Drag matchstick or tap!)
+     ------------------------------------------------------------------------ */
+  const sparkler = (function createSparklerController() {
+    const canvas = el.sparklerCanvas;
+    const ctx = canvas.getContext('2d');
+    let w = 340;
+    let h = 290;
+    let running = false;
+    let rafId = null;
+    let state = 'idle'; // 'idle' | 'guiding' | 'burning' | 'done'
+    let burnProgress = 0; // 0 (top tip) -> 1 (bottom of coating)
+    let burnStartTs = 0;
+    const burnDurationMs = 2450;
+    let dragging = false;
+    let lastTs = 0;
+
+    // Coordinates in logical canvas px
+    let stickX = 170;
+    let tipY = 58;
+    let coatBottomY = 205;
+    let handleBottomY = 280;
+
+    let matchHome = { x: 64, y: 148 };
+    let matchPos = { x: 64, y: 148 };
+    let sparks = [];
+
+    function resize() {
+      const maxW = Math.min(370, window.innerWidth - 36);
+      const maxH = Math.min(300, Math.max(220, window.innerHeight - 315));
+      w = Math.max(270, Math.floor(maxW));
+      h = Math.floor(maxH);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      stickX = Math.round(w * 0.52);
+      tipY = Math.round(h * 0.19);
+      coatBottomY = Math.round(h * 0.72);
+      handleBottomY = h - 4;
+      matchHome = { x: Math.round(w * 0.2), y: Math.round(h * 0.5) };
+      if (!dragging && state === 'idle') {
+        matchPos.x = matchHome.x;
+        matchPos.y = matchHome.y;
+      }
+    }
+
+    function reset() {
+      resize();
+      state = 'idle';
+      burnProgress = 0;
+      dragging = false;
+      sparks = [];
+      matchPos = { x: matchHome.x, y: matchHome.y };
+      canvas.classList.remove('is-dragging');
+      el.introSubtitle.classList.remove('is-lit');
+      el.introSubtitle.textContent = config.introSubtitle || 'ลากไม้ขีดไฟไปจุดปลายไฟเย็นตรงกลาง';
+    }
+
+    function start() {
+      reset();
+      if (running) return;
+      running = true;
+      lastTs = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function stop() {
+      running = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      dragging = false;
+      canvas.classList.remove('is-dragging');
+    }
+
+    function unlockAudioOnGesture() {
+      if (!userMutedSound && !sound.enabled) {
+        sound.setEnabled(true);
+        el.soundIcon.textContent = '🔊';
+        el.btnSound.setAttribute('aria-pressed', 'true');
+      }
+      sound.warmupSpeech();
+      if (config.musicPreset === 'youtube' && config.youtubeVideoId) {
+        sound.ensureYouTubePlayer();
+      }
+    }
+
+    function ignite() {
+      if (state === 'burning' || state === 'done') return;
+      state = 'burning';
+      dragging = false;
+      canvas.classList.remove('is-dragging');
+      burnProgress = 0;
+      burnStartTs = performance.now();
+      unlockAudioOnGesture();
+      sound.playSparklerBurn(burnDurationMs / 1000);
+      el.introSubtitle.textContent = 'ติดแล้ว... ✨';
+      el.introSubtitle.classList.add('is-lit');
+
+      // Initial bright burst of sparks!
+      for (let i = 0; i < 36; i++) {
+        emitSpark(stickX, tipY, 1.35);
+      }
+    }
+
+    function emitSpark(ox, oy, boost = 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (60 + Math.random() * 190) * boost;
+      const colors = ['#ffffff', '#fff7cc', '#ffe07d', '#ffb84d', '#ffd6a5'];
+      sparks.push({
+        x: ox,
+        y: oy,
+        px: ox,
+        py: oy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 18,
+        life: 0,
+        maxLife: 0.22 + Math.random() * 0.32,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        size: 1.1 + Math.random() * 1.4
+      });
+    }
+
+    function getLocalPoint(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * w,
+        y: ((clientY - rect.top) / rect.height) * h
+      };
+    }
+
+    function onStartDrag(clientX, clientY) {
+      if (!running || state !== 'idle') return;
+      unlockAudioOnGesture();
+      const pt = getLocalPoint(clientX, clientY);
+      const distMatch = Math.hypot(pt.x - matchPos.x, pt.y - matchPos.y);
+      const distTip = Math.hypot(pt.x - stickX, pt.y - tipY);
+
+      if (distTip < 46) {
+        // Direct tap on sparkler tip -> smoothly glide match & ignite!
+        state = 'guiding';
+        return;
+      }
+      if (distMatch < 68) {
+        dragging = true;
+        canvas.classList.add('is-dragging');
+        matchPos.x = pt.x;
+        matchPos.y = pt.y;
+        return;
+      }
+      // Tapping anywhere near the center stick also ignites effortlessly
+      if (Math.abs(pt.x - stickX) < 38 && pt.y >= tipY - 25 && pt.y <= handleBottomY) {
+        state = 'guiding';
+      }
+    }
+
+    function onMoveDrag(clientX, clientY) {
+      if (!dragging || state !== 'idle') return;
+      const pt = getLocalPoint(clientX, clientY);
+      matchPos.x = Math.max(18, Math.min(w - 18, pt.x));
+      matchPos.y = Math.max(18, Math.min(h - 18, pt.y));
+
+      // Flame tip sits slightly above-right of the dragged match handle
+      const flameX = matchPos.x + 18;
+      const flameY = matchPos.y - 24;
+      if (Math.hypot(flameX - stickX, flameY - tipY) < 42 || Math.hypot(matchPos.x - stickX, matchPos.y - tipY) < 38) {
+        ignite();
+      }
+    }
+
+    function onEndDrag() {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('is-dragging');
+      if (state === 'idle') {
+        // Check if released close to the tip, otherwise gently ease back
+        const flameX = matchPos.x + 18;
+        const flameY = matchPos.y - 24;
+        if (Math.hypot(flameX - stickX, flameY - tipY) < 56) {
+          ignite();
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return;
+      canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+      onStartDrag(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      onMoveDrag(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointerup', () => onEndDrag());
+    canvas.addEventListener('pointercancel', () => onEndDrag());
+
+    // Dedicated responsive touch listeners for smooth mobile finger dragging
+    canvas.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!running || state !== 'idle') return;
+        const t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        e.preventDefault();
+        onStartDrag(t.clientX, t.clientY);
+      },
+      { passive: false }
+    );
+    canvas.addEventListener(
+      'touchmove',
+      (e) => {
+        if (!dragging) return;
+        const t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        e.preventDefault();
+        onMoveDrag(t.clientX, t.clientY);
+      },
+      { passive: false }
+    );
+    canvas.addEventListener('touchend', () => onEndDrag());
+    canvas.addEventListener('touchcancel', () => onEndDrag());
+
+    function drawMatchboxAndStick(timeSec) {
+      // Cute vintage matchbox sitting at matchHome (like in the reference video!)
+      ctx.save();
+      ctx.translate(matchHome.x - 6, matchHome.y + 12);
+      ctx.rotate(-0.14);
+      ctx.fillStyle = 'rgba(132, 62, 108, 0.72)';
+      ctx.strokeStyle = 'rgba(255, 224, 178, 0.52)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(-34, -18, 68, 36, 6);
+      } else {
+        ctx.rect(-34, -18, 68, 36);
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 240, 212, 0.85)';
+      ctx.font = '500 10px Prompt, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MATCH', 0, -2);
+      ctx.font = '300 8px Prompt, sans-serif';
+      ctx.fillStyle = 'rgba(255, 224, 178, 0.65)';
+      ctx.fillText('ลากไปจุด', 0, 10);
+      ctx.restore();
+
+      // Subtle dashed curved guide line from matchbox to sparkler tip while idle
+      if (state === 'idle' && !dragging) {
+        ctx.save();
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = `rgba(255, 232, 168, ${(0.22 + 0.14 * Math.sin(timeSec * 3.2)).toFixed(3)})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(matchPos.x + 24, matchPos.y - 26);
+        ctx.quadraticCurveTo(w * 0.36, tipY - 14, stickX - 10, tipY + 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state === 'burning' || state === 'done') return;
+
+      // Matchstick wooden body + glowing lit flame
+      const mx = matchPos.x;
+      const my = matchPos.y;
+      const flameX = mx + 18;
+      const flameY = my - 24;
+
+      ctx.save();
+      // Wooden stick
+      ctx.strokeStyle = '#e7c28e';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mx - 12, my + 16);
+      ctx.lineTo(flameX, flameY + 4);
+      ctx.stroke();
+
+      // Red match head
+      ctx.fillStyle = '#e04f5f';
+      ctx.beginPath();
+      ctx.arc(flameX, flameY + 3, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warm dancing flame glow
+      const flicker = Math.sin(timeSec * 24) * 1.6;
+      const grad = ctx.createRadialGradient(flameX, flameY - 6, 1, flameX, flameY - 6, 26);
+      grad.addColorStop(0, 'rgba(255, 250, 215, 0.95)');
+      grad.addColorStop(0.4, 'rgba(255, 174, 66, 0.55)');
+      grad.addColorStop(1, 'rgba(255, 110, 40, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(flameX, flameY - 6, 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Teardrop flame core
+      ctx.fillStyle = '#ffae38';
+      ctx.beginPath();
+      ctx.moveTo(flameX, flameY + 2);
+      ctx.quadraticCurveTo(flameX - 7, flameY - 6, flameX + flicker * 0.5, flameY - 17);
+      ctx.quadraticCurveTo(flameX + 7, flameY - 6, flameX, flameY + 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff9d9';
+      ctx.beginPath();
+      ctx.moveTo(flameX, flameY + 1);
+      ctx.quadraticCurveTo(flameX - 3.5, flameY - 5, flameX + flicker * 0.25, flameY - 11);
+      ctx.quadraticCurveTo(flameX + 3.5, flameY - 5, flameX, flameY + 1);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSparklerStick(timeSec) {
+      const flameY = tipY + (coatBottomY - tipY) * burnProgress;
+
+      ctx.save();
+      // Metallic wire handle (bottom)
+      ctx.strokeStyle = '#9aa0b8';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(stickX, coatBottomY);
+      ctx.lineTo(stickX, handleBottomY);
+      ctx.stroke();
+
+      // Already-burned cooling thin wire above the flame
+      if (state === 'burning' || state === 'done') {
+        ctx.strokeStyle = '#686b7d';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(stickX, tipY);
+        ctx.lineTo(stickX, flameY);
+        ctx.stroke();
+      }
+
+      // Unburned grey sparkler coating below the flame
+      if (burnProgress < 1) {
+        const startY = state === 'burning' ? flameY : tipY;
+        ctx.strokeStyle = '#c5c0d6';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(stickX, startY);
+        ctx.lineTo(stickX, coatBottomY);
+        ctx.stroke();
+
+        // Subtle metallic highlight down the coating
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(stickX - 1.2, startY);
+        ctx.lineTo(stickX - 1.2, coatBottomY);
+        ctx.stroke();
+      }
+
+      // Subtle glowing target ring on tip while idle
+      if (state === 'idle') {
+        const pulse = 1 + 0.18 * Math.sin(timeSec * 4);
+        ctx.strokeStyle = 'rgba(255, 232, 152, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(stickX, tipY, 13 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Dazzling sparkler star flare while burning!
+      if (state === 'burning') {
+        ctx.globalCompositeOperation = 'lighter';
+        const aura = ctx.createRadialGradient(stickX, flameY, 2, stickX, flameY, 54);
+        aura.addColorStop(0, 'rgba(255, 255, 245, 0.98)');
+        aura.addColorStop(0.28, 'rgba(255, 226, 130, 0.65)');
+        aura.addColorStop(0.62, 'rgba(255, 168, 72, 0.22)');
+        aura.addColorStop(1, 'rgba(255, 140, 40, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(stickX, flameY, 54, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp radiating star spikes (just like the real sparkler in 00:02 - 00:04!)
+        const spikes = 16;
+        for (let i = 0; i < spikes; i++) {
+          const ang = (i / spikes) * Math.PI * 2 + timeSec * 1.8 + (Math.random() - 0.5) * 0.14;
+          const len = (i % 2 === 0 ? 34 : 20) + Math.random() * 24;
+          ctx.strokeStyle = i % 3 === 0 ? '#ffffff' : '#ffe28a';
+          ctx.globalAlpha = 0.65 + Math.random() * 0.35;
+          ctx.lineWidth = i % 2 === 0 ? 1.8 : 1.1;
+          ctx.beginPath();
+          ctx.moveTo(stickX, flameY);
+          ctx.lineTo(stickX + Math.cos(ang) * len, flameY + Math.sin(ang) * len);
+          ctx.stroke();
+        }
+
+        // White-hot core
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(stickX, flameY, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function updateAndDrawSparks(dt) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.life += dt;
+        if (s.life >= s.maxLife) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        s.px = s.x;
+        s.py = s.y;
+        s.vy += 260 * dt;
+        s.vx *= Math.pow(0.95, dt * 60);
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+
+        const alpha = 1 - s.life / s.maxLife;
+        ctx.strokeStyle = s.color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = s.size;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(s.px, s.py);
+        ctx.lineTo(s.x, s.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function loop(now) {
+      if (!running) return;
+      rafId = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      const timeSec = now * 0.001;
+
+      if (state === 'idle' && !dragging) {
+        // Gently spring match back home if released far from tip
+        matchPos.x += (matchHome.x - matchPos.x) * Math.min(1, dt * 8);
+        matchPos.y += (matchHome.y - matchPos.y) * Math.min(1, dt * 8);
+      } else if (state === 'guiding') {
+        // Smooth auto-glide to tip when user tapped directly
+        const targetX = stickX - 18;
+        const targetY = tipY + 24;
+        matchPos.x += (targetX - matchPos.x) * Math.min(1, dt * 11);
+        matchPos.y += (targetY - matchPos.y) * Math.min(1, dt * 11);
+        if (Math.hypot(targetX - matchPos.x, targetY - matchPos.y) < 10) {
+          ignite();
+        }
+      } else if (state === 'burning') {
+        burnProgress = Math.min(1, (now - burnStartTs) / burnDurationMs);
+        const flameY = tipY + (coatBottomY - tipY) * burnProgress;
+        const emitCount = 6;
+        for (let i = 0; i < emitCount; i++) {
+          emitSpark(stickX, flameY, 1.0);
+        }
+        if (burnProgress >= 1) {
+          state = 'done';
+          // Final sparkle shower, then launch into 3-2-1 countdown & grand fireworks!
+          for (let i = 0; i < 28; i++) emitSpark(stickX, coatBottomY, 1.25);
+          schedule(() => {
+            stop();
+            beginShowSequence();
+          }, 340);
+        }
+      }
+
+      ctx.clearRect(0, 0, w, h);
+      drawSparklerStick(timeSec);
+      drawMatchboxAndStick(timeSec);
+      updateAndDrawSparks(dt);
+    }
+
+    return { start, stop, reset, resize };
+  })();
+
+  /* ------------------------------------------------------------------------
      Stage Transitions & Experience Flow
      ------------------------------------------------------------------------ */
   function clearTimers() {
@@ -431,6 +921,9 @@
 
   function setStage(name) {
     currentStage = name;
+    if (name !== 'intro') {
+      sparkler.stop();
+    }
     Object.keys(stages).forEach((key) => {
       stages[key].classList.toggle('is-active', key === name);
     });
@@ -505,8 +998,16 @@
 
   function showIntroStage() {
     clearTimers();
+    const useSparkler = config.enableSparkler !== false;
+    stages.intro.classList.toggle('has-sparkler', useSparkler);
+    el.sparklerBox.hidden = !useSparkler;
     setStage('intro');
     fireworks.setIntensity(0);
+    if (useSparkler) {
+      sparkler.start();
+    } else {
+      sparkler.stop();
+    }
   }
 
   function beginShowSequence() {
@@ -763,6 +1264,7 @@
 
   function populateEditorFields() {
     el.checkboxIntro.checked = config.enableIntro !== false;
+    el.checkboxSparkler.checked = config.enableSparkler !== false;
     el.inputIntroTitle.value = config.introTitle || '';
     el.inputIntroSubtitle.value = config.introSubtitle || '';
     el.inputIntroBtn.value = config.introButtonText || '';
@@ -799,6 +1301,7 @@
 
   function readEditorIntoConfig() {
     config.enableIntro = el.checkboxIntro.checked;
+    config.enableSparkler = el.checkboxSparkler.checked;
     config.introTitle = el.inputIntroTitle.value.trim() || 'มีอะไรอยากให้ดู...';
     config.introSubtitle = el.inputIntroSubtitle.value.trim();
     config.introButtonText = el.inputIntroBtn.value.trim() || 'พร้อมแล้ว เริ่มเลย ✨';
@@ -1689,6 +2192,14 @@
     syncMusicStatusUI();
   });
 
+  el.checkboxSparkler.addEventListener('change', () => {
+    config.enableSparkler = el.checkboxSparkler.checked;
+    saveConfigToStorage();
+    if (currentStage === 'intro') {
+      showIntroStage();
+    }
+  });
+
   // Theme swatches
   el.themePicker.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-theme]');
@@ -1779,15 +2290,18 @@
     }
   });
 
-  // Re-layout puzzle smoothly on window resize if currently in puzzle stage
+  // Re-layout puzzle / sparkler smoothly on window resize
   let resizeTimer = null;
   window.addEventListener('resize', () => {
-    if (currentStage !== 'puzzle' || !loadedImage) return;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      puzzle.computeDimensions();
-      puzzle.preparePaddedSource();
-      puzzle.render();
+      if (currentStage === 'puzzle' && loadedImage) {
+        puzzle.computeDimensions();
+        puzzle.preparePaddedSource();
+        puzzle.render();
+      } else if (currentStage === 'intro' && config.enableSparkler !== false) {
+        sparkler.resize();
+      }
     }, 150);
   });
 
