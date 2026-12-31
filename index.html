@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Interactive Fireworks Greeting Card</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Prompt:wght@300;400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="midnight-violet">
+  <!-- Night sky background + fireworks canvas -->
+  <div class="sky-backdrop" aria-hidden="true"></div>
+  <canvas id="fireworks-canvas" aria-hidden="true"></canvas>
+
+  <!-- Subtle top-right floating controls -->
+  <header class="top-controls" aria-label="ตัวควบคุมการ์ด">
+    <button
+      id="btn-sound"
+      class="icon-pill"
+      type="button"
+      title="เปิด/ปิดเสียงเอฟเฟกต์"
+      aria-pressed="false"
+    >
+      <span class="pill-icon" id="sound-icon" aria-hidden="true">🔇</span>
+      <span class="pill-label">เสียง</span>
+    </button>
+    <button
+      id="btn-replay"
+      class="icon-pill"
+      type="button"
+      title="เล่นใหม่ตั้งแต่ต้น"
+    >
+      <span class="pill-icon" aria-hidden="true">↻</span>
+      <span class="pill-label">เล่นใหม่</span>
+    </button>
+    <button
+      id="btn-open-editor"
+      class="icon-pill icon-pill--accent"
+      type="button"
+      title="แก้ไขข้อความ รูปภาพ และธีม"
+    >
+      <span class="pill-icon" aria-hidden="true">✎</span>
+      <span class="pill-label">แก้ไขการ์ด</span>
+    </button>
+  </header>
+
+  <!-- Main stage container -->
+  <main class="stage-root" id="stage-root">
+    <!-- STAGE 0: Intro / Teaser Gate before 3-2-1 -->
+    <section class="stage stage--intro" id="stage-intro">
+      <div class="intro-content">
+        <div class="intro-sparkle" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+            <path
+              d="M24 3 C25.6 15.8 32.2 22.4 45 24 C32.2 25.6 25.6 32.2 24 45 C22.4 32.2 15.8 25.6 3 24 C15.8 22.4 22.4 15.8 24 3 Z"
+              fill="currentColor"
+            />
+          </svg>
+        </div>
+        <h1 class="intro-title" id="intro-title">มีอะไรอยากให้ดู...</h1>
+        <p class="intro-subtitle" id="intro-subtitle">ลองเปิดเสียงเบาๆ แล้วค่อยกดเริ่มนะ</p>
+        <button id="btn-begin-experience" class="gold-cta-btn intro-start-btn" type="button">
+          <span id="intro-button-label">พร้อมแล้ว เริ่มเลย ✨</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- STAGE 1: Countdown 3-2-1 -->
+    <section class="stage stage--countdown" id="stage-countdown" aria-live="polite">
+      <div class="countdown-ring-wrap">
+        <div class="countdown-ring" id="countdown-ring"></div>
+        <div class="countdown-number" id="countdown-number">3</div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: Opening Title & CTA -->
+    <section class="stage stage--opening" id="stage-opening">
+      <div class="opening-content">
+        <h1 class="script-heading" id="opening-title">Happy New Year</h1>
+        <p class="script-subheading" id="opening-subtitle">2027</p>
+        <button id="btn-start-card" class="gold-cta-btn" type="button">
+          <span id="open-button-label">เปิดการ์ดอวยพร</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- STAGE 3: Interactive Jigsaw Puzzle -->
+    <section class="stage stage--puzzle" id="stage-puzzle">
+      <div class="puzzle-header">
+        <h2 class="puzzle-title" id="puzzle-title">มีรูปซ่อนอยู่ในนี้</h2>
+        <p class="puzzle-subtitle" id="puzzle-subtitle">
+          แตะชิ้นที่ 1 แล้วแตะชิ้นที่ 2 เพื่อสลับกัน
+        </p>
+      </div>
+      <div class="puzzle-board-shell" id="puzzle-board-shell">
+        <canvas
+          id="puzzle-canvas"
+          role="application"
+          aria-label="มินิเกมต่อจิ๊กซอว์ภาพ"
+        ></canvas>
+      </div>
+      <div class="puzzle-footer">
+        <button id="btn-skip-puzzle" class="skip-link-btn" type="button">
+          ข้าม
+        </button>
+      </div>
+    </section>
+
+    <!-- STAGE 4: Polaroid Reveal -->
+    <section class="stage stage--polaroid" id="stage-polaroid">
+      <div class="polaroid-showcase" id="polaroid-showcase">
+        <div class="polaroid-frame">
+          <div class="polaroid-photo-wrap">
+            <img id="polaroid-reveal-img" alt="ภาพความทรงจำ" />
+          </div>
+          <div class="polaroid-chin"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 5: Greeting Card + Pinned Polaroid + Typewriter Letter -->
+    <section class="stage stage--card" id="stage-card">
+      <div class="card-assembly" id="card-assembly">
+        <!-- Mini pinned polaroid sitting over the card top edge -->
+        <div class="pinned-polaroid" id="pinned-polaroid">
+          <div class="washi-tape" aria-hidden="true"></div>
+          <div class="mini-polaroid-body">
+            <img id="card-polaroid-img" alt="ภาพในการ์ดอวยพร" />
+          </div>
+        </div>
+
+        <!-- Archival cream letter card -->
+        <article class="letter-card" id="letter-card">
+          <h2 class="card-script-title" id="card-title">Happy New Year 2027!</h2>
+          <div class="letter-body-wrap">
+            <p class="letter-body" id="letter-body"></p>
+          </div>
+          <p class="letter-signature" id="letter-signature">จาก เค้าเอง</p>
+        </article>
+
+        <!-- Subtle footer actions below card -->
+        <div class="card-bottom-actions">
+          <button id="btn-retype" class="subtle-action-btn" type="button">
+            อ่านข้อความอีกครั้ง
+          </button>
+          <button id="btn-card-edit" class="subtle-action-btn subtle-action-btn--gold" type="button">
+            ปรับแต่งการ์ดนี้
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Slide-over Live Editor Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop" aria-hidden="true"></div>
+  <aside
+    class="editor-drawer"
+    id="editor-drawer"
+    aria-label="แก้ไขการ์ดอวยพร"
+    aria-hidden="true"
+  >
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title">แก้ไขและปรับแต่งการ์ด</h2>
+        <p class="drawer-desc">เปลี่ยนรูป ข้อความ โทนสี และดาวน์โหลดไปส่งต่อได้ทันที</p>
+      </div>
+      <button id="btn-close-editor" class="drawer-close-btn" type="button" aria-label="ปิดหน้าต่างแก้ไข">
+        ✕
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Quick Occasion Presets -->
+      <div class="editor-section">
+        <label class="editor-label">เทมเพลตโอกาสสำเร็จรูป</label>
+        <div class="preset-chips" id="occasion-chips">
+          <button type="button" class="chip-btn" data-occasion="newyear">🎆 ปีใหม่</button>
+          <button type="button" class="chip-btn" data-occasion="birthday">🎂 วันเกิด</button>
+          <button type="button" class="chip-btn" data-occasion="anniversary">💐 ครบรอบ</button>
+          <button type="button" class="chip-btn" data-occasion="special">💌 พิเศษ</button>
+        </div>
+      </div>
+
+      <!-- Photo Upload & Presets -->
+      <div class="editor-section">
+        <label class="editor-label">รูปภาพในจิ๊กซอว์และโพลารอยด์</label>
+        <div class="photo-uploader" id="photo-dropzone">
+          <img id="editor-photo-preview" class="photo-preview-thumb" alt="ตัวอย่างรูปภาพ" />
+          <div class="photo-uploader-controls">
+            <label class="upload-btn" for="input-photo-file">
+              อัปโหลดรูปของคุณ
+            </label>
+            <input type="file" id="input-photo-file" accept="image/*" hidden />
+            <p class="photo-hint">รองรับ JPG, PNG, WebP (ย่อขนาดอัตโนมัติ)</p>
+          </div>
+        </div>
+        <div class="artwork-grid" id="artwork-presets">
+          <!-- Populated dynamically from CARD_PRESET_ARTWORKS -->
+        </div>
+      </div>
+
+      <!-- Intro Screen Copy (before 3-2-1) -->
+      <div class="editor-section">
+        <label class="editor-label">หน้าแรกก่อนเริ่ม (ก่อนนับ 3-2-1)</label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="checkbox-intro" checked />
+          <span>แสดงหน้ากดเริ่ม (“มีอะไรอยากให้ดู...”) ก่อนนับถอยหลัง</span>
+        </label>
+        <div class="field-group">
+          <label class="field-sublabel" for="input-intro-title">ข้อความชวนดู</label>
+          <input
+            id="input-intro-title"
+            type="text"
+            class="text-input"
+            maxlength="60"
+            placeholder="เช่น มีอะไรอยากให้ดู..."
+          />
+        </div>
+        <div class="field-group">
+          <label class="field-sublabel" for="input-intro-subtitle">ข้อความรอง</label>
+          <input
+            id="input-intro-subtitle"
+            type="text"
+            class="text-input"
+            maxlength="70"
+            placeholder="เช่น ลองเปิดเสียงเบาๆ แล้วค่อยกดเริ่มนะ"
+          />
+        </div>
+        <div class="field-group">
+          <label class="field-sublabel" for="input-intro-btn">ข้อความบนปุ่มเริ่ม</label>
+          <input
+            id="input-intro-btn"
+            type="text"
+            class="text-input"
+            maxlength="30"
+            placeholder="พร้อมแล้ว เริ่มเลย ✨"
+          />
+        </div>
+      </div>
+
+      <!-- Opening Screen Copy -->
+      <div class="editor-section">
+        <label class="editor-label">พลุชื่อ & หน้าเปิดการ์ด (หลังนับ 3-2-1)</label>
+        <div class="field-group">
+          <label class="field-sublabel" for="input-firework-name">ชื่อที่แตกออกจากพลุ (เว้นว่างเพื่อปิด)</label>
+          <div class="inline-action-row">
+            <input
+              id="input-firework-name"
+              type="text"
+              class="text-input"
+              maxlength="28"
+              placeholder="เช่น น้องมิ้นท์, Mint, เธอคนพิเศษ"
+            />
+            <button id="btn-test-name-firework" type="button" class="mini-gold-btn" title="ทดลองยิงพลุชื่อทันที">
+              ✨ ทดสอบพลุ
+            </button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-sublabel">ลายพลุชื่อ</label>
+          <div class="style-chip-grid" id="name-style-picker">
+            <button type="button" class="style-chip" data-name-style="classic">✨ ประกายทอง</button>
+            <button type="button" class="style-chip" data-name-style="script">✍️ ลายมือเส้นแสง</button>
+            <button type="button" class="style-chip" data-name-style="willow">🌾 สายฝนทอง</button>
+            <button type="button" class="style-chip" data-name-style="rainbow">🌈 รุ้งวิบวับ</button>
+            <button type="button" class="style-chip style-chip--wide" data-name-style="heart">💖 ชื่อพร้อมวงพลุหัวใจ</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field-group">
+            <label class="field-sublabel" for="input-opening-title">ข้อความหลัก</label>
+            <input id="input-opening-title" type="text" class="text-input" maxlength="60" />
+          </div>
+          <div class="field-group field-group--sm">
+            <label class="field-sublabel" for="input-opening-subtitle">ปี / คำรอง</label>
+            <input id="input-opening-subtitle" type="text" class="text-input" maxlength="24" />
+          </div>
+        </div>
+        <div class="field-group">
+          <label class="field-sublabel" for="input-open-btn">ข้อความบนปุ่ม</label>
+          <input id="input-open-btn" type="text" class="text-input" maxlength="40" />
+        </div>
+      </div>
+
+      <!-- Greeting Card Copy -->
+      <div class="editor-section">
+        <label class="editor-label">ข้อความบนการ์ดอวยพร</label>
+        <div class="field-group">
+          <label class="field-sublabel" for="input-card-title">หัวข้อการ์ด</label>
+          <input id="input-card-title" type="text" class="text-input" maxlength="60" />
+        </div>
+        <div class="field-group">
+          <label class="field-sublabel" for="input-message">เนื้อหาคำอวยพร (รองรับขึ้นบรรทัดใหม่และอีโมจิ)</label>
+          <textarea id="input-message" class="text-area" rows="5"></textarea>
+        </div>
+        <div class="field-group">
+          <label class="field-sublabel" for="input-signature">ลงชื่อผู้ส่ง</label>
+          <input id="input-signature" type="text" class="text-input" maxlength="45" />
+        </div>
+      </div>
+
+      <!-- Theme & Gameplay -->
+      <div class="editor-section">
+        <label class="editor-label">ธีมสีท้องฟ้าและลูกเล่น</label>
+        <div class="theme-grid" id="theme-picker">
+          <button type="button" class="theme-swatch" data-theme="midnight-violet">
+            <span class="swatch-dot swatch-dot--violet"></span>
+            <span>ม่วงเที่ยงคืน</span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme="golden-gala">
+            <span class="swatch-dot swatch-dot--gold"></span>
+            <span>ทองหรูหรา</span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme="sakura-night">
+            <span class="swatch-dot swatch-dot--sakura"></span>
+            <span>ซากุระราตรี</span>
+          </button>
+          <button type="button" class="theme-swatch" data-theme="aurora-teal">
+            <span class="swatch-dot swatch-dot--aurora"></span>
+            <span>แสงเหนือ</span>
+          </button>
+        </div>
+
+        <div class="field-group">
+          <label class="field-sublabel">ลายพลุพื้นหลังท้องฟ้า</label>
+          <div class="style-chip-grid" id="sky-style-picker">
+            <button type="button" class="style-chip" data-sky-style="mix">🎆 ผสมหลากหลาย</button>
+            <button type="button" class="style-chip" data-sky-style="heart">💖 พลุรูปหัวใจ</button>
+            <button type="button" class="style-chip" data-sky-style="star">⭐ พลุรูปดาว</button>
+            <button type="button" class="style-chip" data-sky-style="willow">🌾 สายฝนทองล้วน</button>
+          </div>
+        </div>
+
+        <div class="field-row field-row--spaced">
+          <div class="field-group">
+            <label class="field-sublabel" for="select-grid-size">ขนาดจิ๊กซอว์</label>
+            <select id="select-grid-size" class="select-input">
+              <option value="3">3 × 3 (เหมือนในคลิป)</option>
+              <option value="2">2 × 2 (เล่นง่ายเร็ว)</option>
+              <option value="4">4 × 4 (ท้าทาย)</option>
+              <option value="0">ปิดจิ๊กซอว์ (เปิดการ์ดเลย)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-sublabel" for="select-type-speed">ความเร็วพิมพ์ข้อความ</label>
+            <select id="select-type-speed" class="select-input">
+              <option value="slow">ช้า ซึ้งๆ</option>
+              <option value="normal">ปกติ</option>
+              <option value="fast">เร็ว</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="checkbox-countdown" checked />
+          <span>แสดงฉากนับถอยหลัง 3 - 2 - 1 ก่อนเข้าหน้าแรก</span>
+        </label>
+
+        <div class="field-group">
+          <label class="field-sublabel" for="select-countdown-lang">ภาษาเสียงนับถอยหลัง (3 - 2 - 1)</label>
+          <div class="inline-action-row">
+            <select id="select-countdown-lang" class="select-input">
+              <option value="th">🇹🇭 ภาษาไทย (สาม - สอง - หนึ่ง)</option>
+              <option value="en">🇺🇸 ภาษาอังกฤษ (Three - Two - One)</option>
+              <option value="ja">🇯🇵 ภาษาญี่ปุ่น (さん - に - いち)</option>
+              <option value="ko">🇰🇷 ภาษาเกาหลี (삼 - 이 - 일)</option>
+              <option value="zh">🇨🇳 ภาษาจีน (三 - 二 - 一)</option>
+              <option value="none">🔔 เฉพาะเสียงสัญญาณ (ไม่พูด)</option>
+            </select>
+            <button id="btn-test-countdown-voice" type="button" class="mini-gold-btn" title="ลองฟังเสียงนับถอยหลัง">
+              🔊 ลองฟัง
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Background Music Section -->
+      <div class="editor-section">
+        <label class="editor-label">🎵 เสียงเพลงประกอบ (เล่นคลอหลังนับ 3-2-1)</label>
+        <div class="field-group">
+          <label class="field-sublabel" for="select-music-preset">เลือกเพลงในตัว หรือใช้เพลงของคุณเอง</label>
+          <div class="inline-action-row">
+            <select id="select-music-preset" class="select-input">
+              <option value="auld">🎶 Auld Lang Syne (กล่องดนตรีปีใหม่)</option>
+              <option value="birthday">🎂 Happy Birthday (กล่องดนตรีวันเกิด)</option>
+              <option value="starry">✨ Starry Night (เปียโนโรแมนติก)</option>
+              <option value="youtube">▶ เพลงจากลิงก์ YouTube</option>
+              <option value="custom">📁 ไฟล์เพลงที่อัปโหลด / ลิงก์ MP3</option>
+              <option value="none">🔇 ไม่เปิดเพลงประกอบ</option>
+            </select>
+            <button id="btn-test-music" type="button" class="mini-gold-btn" title="ลองฟังเพลงประกอบ">
+              ▶ ลองฟัง
+            </button>
+          </div>
+        </div>
+
+        <div class="music-upload-box" id="music-upload-box">
+          <div class="music-upload-top">
+            <label class="upload-btn" for="input-music-file">
+              🎵 อัปโหลดไฟล์เพลง (MP3 / M4A / WAV)
+            </label>
+            <input type="file" id="input-music-file" accept="audio/*" hidden />
+            <button id="btn-clear-music" type="button" class="music-clear-btn" hidden>
+              ลบเพลงนี้
+            </button>
+          </div>
+          <p class="photo-hint" id="music-file-status">
+            วางลิงก์ YouTube หรืออัปโหลดไฟล์ MP3 (ไม่เกิน 5 MB สำหรับส่งออกไฟล์ .html)
+          </p>
+          <div class="field-group">
+            <label class="field-sublabel" for="input-music-url">วางลิงก์ YouTube หรือ ลิงก์ไฟล์เพลง (.mp3)</label>
+            <input
+              id="input-music-url"
+              type="url"
+              class="text-input"
+              placeholder="https://www.youtube.com/watch?v=... หรือ https://youtu.be/..."
+            />
+          </div>
+          <div class="music-trim-panel" id="music-trim-row" hidden>
+            <div class="music-trim-header">
+              <span class="field-sublabel">✂️ เลือกช่วงเพลงที่ต้องการเล่น (วนซ้ำอัตโนมัติ)</span>
+              <span class="music-duration-badge" id="music-duration-badge"></span>
+            </div>
+            <div class="trim-slider-group" id="music-slider-wrap" hidden>
+              <div class="trim-slider-row">
+                <span class="trim-tag">เริ่ม</span>
+                <input id="range-music-start" type="range" min="0" max="180" step="1" value="0" class="volume-slider" />
+                <span class="trim-time" id="label-music-start">0:00</span>
+              </div>
+              <div class="trim-slider-row">
+                <span class="trim-tag">จบ</span>
+                <input id="range-music-end" type="range" min="0" max="180" step="1" value="0" class="volume-slider" />
+                <span class="trim-time" id="label-music-end">จบเพลง</span>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-sublabel" for="input-music-start">เริ่มที่ (เช่น 0:45 หรือ 45)</label>
+                <input
+                  id="input-music-start"
+                  type="text"
+                  class="text-input"
+                  value="0:00"
+                  placeholder="0:45"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-sublabel" for="input-music-end">จบที่ (เว้นว่าง = จนจบ)</label>
+                <input
+                  id="input-music-end"
+                  type="text"
+                  class="text-input"
+                  value=""
+                  placeholder="เช่น 1:30"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="volume-row">
+          <label class="field-sublabel" for="range-music-volume">
+            ระดับเสียงเพลง: <strong id="music-volume-label">45%</strong>
+          </label>
+          <input
+            id="range-music-volume"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value="45"
+            class="volume-slider"
+          />
+        </div>
+      </div>
+
+      <!-- Export & Share -->
+      <div class="editor-section editor-section--share">
+        <label class="editor-label">ส่งต่อการ์ดให้คนพิเศษ</label>
+        <div class="share-actions">
+          <button id="btn-export-html" type="button" class="secondary-btn">
+            ⬇ ดาวน์โหลดเป็นไฟล์การ์ดพร้อมส่ง (.html)
+          </button>
+          <button id="btn-copy-link" type="button" class="secondary-btn">
+            🔗 คัดลอกลิงก์แชร์ (สำหรับเว็บที่อัปโหลดแล้ว)
+          </button>
+          <button id="btn-reset-default" type="button" class="danger-ghost-btn">
+            คืนค่าเริ่มต้นทั้งหมด
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-footer">
+      <button id="btn-preview-card-now" type="button" class="ghost-footer-btn">
+        ดูหน้าการ์ดทันที
+      </button>
+      <button id="btn-save-replay" type="button" class="primary-footer-btn">
+        บันทึกและเล่นตั้งแต่ต้น
+      </button>
+    </div>
+  </aside>
+
+  <!-- Toast feedback -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Scripts (standard non-module order so it works both via HTTP and direct file:// open) -->
+  <script src="config.js"></script>
+  <script src="sound.js"></script>
+  <script src="fireworks.js"></script>
+  <script src="puzzle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
