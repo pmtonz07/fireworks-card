@@ -75,14 +75,29 @@
     }
 
     computeDimensions() {
-      const maxW = Math.min(460, window.innerWidth - 56);
-      this.boardW = Math.max(260, Math.floor(maxW));
-      this.boardH = Math.floor(this.boardW * 0.8);
+      const iw = (this.image && (this.image.naturalWidth || this.image.width)) || 5;
+      const ih = (this.image && (this.image.naturalHeight || this.image.height)) || 4;
+      // Adapt board aspect ratio directly to the photo (supports 9:16 vertical selfies through 16:9 landscapes!)
+      const rawRatio = iw / Math.max(1, ih);
+      const ratio = Math.max(0.5, Math.min(1.85, rawRatio));
+
+      const maxW = Math.min(460, window.innerWidth - 52);
+      const maxH = Math.min(520, Math.max(260, window.innerHeight - 215));
+
+      let bw = maxW;
+      let bh = bw / ratio;
+      if (bh > maxH) {
+        bh = maxH;
+        bw = bh * ratio;
+      }
+
+      this.boardW = Math.max(180, Math.floor(bw));
+      this.boardH = Math.max(180, Math.floor(bh));
       this.cellW = this.boardW / this.gridSize;
       this.cellH = this.boardH / this.gridSize;
-      this.tabSize = Math.min(this.cellW, this.cellH) * 0.24;
+      this.tabSize = Math.min(this.cellW, this.cellH) * 0.23;
       this.pad = Math.ceil(this.tabSize * 1.45);
-      this.canvasMargin = Math.max(14, Math.ceil(this.tabSize * 0.55));
+      this.canvasMargin = Math.max(12, Math.ceil(this.tabSize * 0.55));
 
       const totalW = this.boardW + this.canvasMargin * 2;
       const totalH = this.boardH + this.canvasMargin * 2;
@@ -96,7 +111,7 @@
     }
 
     preparePaddedSource() {
-      // Create an offscreen image rendered at boardW x boardH (object-fit: cover)
+      // Render the full photo inside boardW x boardH (contain + subtle blurred backdrop only if extreme ratio)
       // with edge-clamped padding of size `this.pad` on all 4 sides so protruding tabs never show blank gaps.
       const p = this.pad;
       const w = this.boardW;
@@ -105,7 +120,6 @@
       this.sourceCanvas.height = h + p * 2;
       const sctx = this.sourceCtx;
 
-      // Render cover-fitted base image into temp canvas
       const base = document.createElement('canvas');
       base.width = w;
       base.height = h;
@@ -113,11 +127,22 @@
 
       const iw = this.image.naturalWidth || this.image.width || w;
       const ih = this.image.naturalHeight || this.image.height || h;
-      const scale = Math.max(w / iw, h / ih);
+      const imgRatio = iw / Math.max(1, ih);
+      const boardRatio = w / Math.max(1, h);
+
+      // If aspect ratios closely match (all normal portrait/square/landscape photos), fill cleanly edge-to-edge;
+      // if an ultra-extreme screenshot exceeds clamp bounds, use contain over dark fill so nothing gets cut off.
+      const scale =
+        Math.abs(imgRatio - boardRatio) < 0.08
+          ? Math.max(w / iw, h / ih)
+          : Math.min(w / iw, h / ih);
       const sw = iw * scale;
       const sh = ih * scale;
       const ox = (w - sw) / 2;
       const oy = (h - sh) / 2;
+
+      bctx.fillStyle = '#120b24';
+      bctx.fillRect(0, 0, w, h);
       bctx.drawImage(this.image, ox, oy, sw, sh);
 
       // Center
