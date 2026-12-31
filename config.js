@@ -254,9 +254,10 @@ window.CARD_OCCASION_TEMPLATES = {
 
 window.DEFAULT_CARD_CONFIG = {
   enableIntro: true,
+  enableSparkler: true,
   introTitle: 'มีอะไรอยากให้ดู...',
-  introSubtitle: 'ลองเปิดเสียงเบาๆ แล้วค่อยกดเริ่มนะ',
-  introButtonText: 'พร้อมแล้ว เริ่มเลย ✨',
+  introSubtitle: 'ลากไม้ขีดไฟไปจุดปลายไฟเย็นตรงกลาง',
+  introButtonText: 'หรือกดเริ่มเลย ✨',
   fireworkName: 'ถึงคนพิเศษ',
   fireworkNameStyle: 'classic',
   skyFireworkStyle: 'mix',
