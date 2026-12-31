@@ -84,9 +84,70 @@ body {
 #fireworks-canvas {
   position: fixed;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   pointer-events: none;
 }
+
+/* Luminous Full Moon (upper-right sky like reference video) */
+.full-moon {
+  position: fixed;
+  top: clamp(46px, 9vh, 88px);
+  right: clamp(26px, 11vw, 130px);
+  z-index: 1;
+  width: clamp(54px, 8vw, 84px);
+  height: clamp(54px, 8vw, 84px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 34%,
+    #ffffff 0%,
+    #fff9e4 52%,
+    #f5e4b8 84%,
+    #e2cca0 100%
+  );
+  box-shadow:
+    0 0 28px rgba(255, 248, 220, 0.72),
+    0 0 72px rgba(235, 220, 255, 0.35),
+    0 0 130px rgba(180, 160, 255, 0.18);
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+/* Atmospheric City Skyline Silhouette along the horizon */
+.city-skyline {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  height: clamp(82px, 17vh, 175px);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.city-skyline svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.skyline-back {
+  fill: rgba(24, 15, 56, 0.62);
+}
+
+.skyline-front {
+  fill: rgba(9, 5, 24, 0.92);
+}
+
+.skyline-windows {
+  fill: rgba(255, 228, 168, 0.55);
+}
+
+body[data-theme="golden-gala"] .skyline-back { fill: rgba(42, 26, 12, 0.58); }
+body[data-theme="golden-gala"] .skyline-front { fill: rgba(16, 10, 5, 0.92); }
+body[data-theme="sakura-night"] .skyline-back { fill: rgba(54, 22, 56, 0.58); }
+body[data-theme="sakura-night"] .skyline-front { fill: rgba(18, 8, 26, 0.92); }
+body[data-theme="aurora-teal"] .skyline-back { fill: rgba(10, 36, 54, 0.6); }
+body[data-theme="aurora-teal"] .skyline-front { fill: rgba(5, 16, 28, 0.92); }
 
 /* Top Floating Controls */
 .top-controls {
@@ -228,11 +289,63 @@ body.view-only #btn-card-edit {
 }
 
 .intro-subtitle {
-  margin: 12px 0 34px;
-  font-size: clamp(0.92rem, 3.2vw, 1.04rem);
+  margin: 10px 0 18px;
+  font-size: clamp(0.9rem, 3.1vw, 1.02rem);
   font-weight: 300;
-  color: rgba(238, 232, 255, 0.78);
-  line-height: 1.6;
+  color: rgba(238, 232, 255, 0.82);
+  line-height: 1.55;
+  min-height: 1.55em;
+  transition: color 0.25s ease;
+}
+
+.intro-subtitle.is-lit {
+  color: var(--accent-gold-bright);
+  font-weight: 500;
+  text-shadow: 0 0 16px var(--accent-glow);
+}
+
+.sparkler-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.sparkler-box[hidden] {
+  display: none;
+}
+
+#sparkler-canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#sparkler-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.stage--intro.has-sparkler .intro-sparkle {
+  display: none;
+}
+
+.stage--intro.has-sparkler .intro-start-btn {
+  min-width: 170px;
+  padding: 9px 22px;
+  font-size: 0.84rem;
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(16, 10, 34, 0.52);
+  box-shadow: none;
+  color: rgba(242, 236, 255, 0.82);
+}
+
+.stage--intro.has-sparkler .intro-start-btn:hover {
+  border-color: var(--accent-gold);
+  color: #fff9ec;
 }
 
 .intro-start-btn {
