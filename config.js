@@ -277,6 +277,7 @@ window.DEFAULT_CARD_CONFIG = {
   gridSize: 3,
   enableCountdown: true,
   countdownLang: 'th',
+  fireworkVolume: 0.65,
   musicPreset: 'auld',
   customMusicDataUrl: '',
   customMusicName: '',
