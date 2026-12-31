@@ -473,8 +473,8 @@
 
       // Parametric Heart Shell
       if (style === 'heart') {
-        const count = this.width < 600 ? 44 : 58;
-        const speedScale = 9.4 * scale;
+        const count = this.width < 600 ? 48 : 66;
+        const speedScale = 11.2 * scale;
         for (let i = 0; i < count; i++) {
           const t = (i / count) * Math.PI * 2;
           const hx = 16 * Math.pow(Math.sin(t), 3);
@@ -490,15 +490,15 @@
             y,
             vx: hx * speedScale * spread,
             vy: hy * speedScale * spread,
-            drag: 0.948,
-            gravity: 56,
+            drag: 0.952,
+            gravity: 54,
             life: 0,
-            maxLife: 1.3 + Math.random() * 0.45,
+            maxLife: 1.45 + Math.random() * 0.45,
             color: effectivePalette[i % effectivePalette.length],
-            size: 2.2 + Math.random() * 1.1,
+            size: 2.4 + Math.random() * 1.1,
             twinkle: true,
             trail: [],
-            trailMax: 6
+            trailMax: 10
           });
         }
         if (this.onBurst) this.onBurst(style);
@@ -508,15 +508,15 @@
       // Parametric 5-Pointed Star Shell
       if (style === 'star') {
         const spikes = 5;
-        const outerR = 175 * scale;
-        const innerR = 76 * scale;
+        const outerR = 220 * scale;
+        const innerR = 96 * scale;
         const verts = [];
         for (let i = 0; i < spikes * 2; i++) {
           const r = i % 2 === 0 ? outerR : innerR;
           const a = (i * Math.PI) / spikes - Math.PI / 2;
           verts.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
         }
-        const segSteps = this.width < 600 ? 5 : 6;
+        const segSteps = this.width < 600 ? 5 : 7;
         for (let i = 0; i < verts.length; i++) {
           const a = verts[i];
           const b = verts[(i + 1) % verts.length];
@@ -529,15 +529,15 @@
               y,
               vx,
               vy,
-              drag: 0.952,
-              gravity: 64,
+              drag: 0.955,
+              gravity: 62,
               life: 0,
-              maxLife: 1.2 + Math.random() * 0.45,
+              maxLife: 1.35 + Math.random() * 0.45,
               color: effectivePalette[(i + s) % effectivePalette.length],
-              size: 2.1 + Math.random() * 1.1,
+              size: 2.3 + Math.random() * 1.1,
               twinkle: true,
               trail: [],
-              trailMax: 6
+              trailMax: 10
             });
           }
         }
@@ -545,25 +545,35 @@
         return;
       }
 
-      const baseCount = style === 'willow' ? 62 : style === 'ring' ? 48 : 74;
-      const count = Math.floor(baseCount * (this.width < 600 ? 0.72 : 1));
-      const isMultiRainbow = Math.random() < 0.22 && style !== 'willow';
+      // Grand Full-Sky Multi-Layer Chrysanthemum / Willow / Pistil Burst (inspired by reference video!)
+      const isMobile = this.width < 600;
+      const grandScale = (isMobile ? 1.18 : 1.52) * scale;
+      const baseCount = style === 'willow' ? 84 : style === 'ring' ? 60 : 96;
+      const count = Math.floor(baseCount * (isMobile ? 0.68 : 1));
+      const isMultiRainbow = Math.random() < 0.2 && style !== 'willow';
+      const hasPistilCore = (style === 'chrysanthemum' || style === 'double' || style === 'willow') && Math.random() < 0.72;
 
+      // Bigger radiant explosion bloom flash
+      this.particles[this.particles.length - 1].size = 76 * grandScale;
+
+      // Outer sweeping luminous rays with long curved trails
       for (let i = 0; i < count; i++) {
         const angle =
           style === 'ring'
-            ? (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.06
-            : Math.random() * Math.PI * 2;
+            ? (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.05
+            : (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
 
         let speed;
         if (style === 'ring') {
-          speed = (150 + Math.random() * 25) * scale;
+          speed = (210 + Math.random() * 32) * grandScale;
         } else if (style === 'willow') {
-          speed = (65 + Math.random() * 165) * scale;
+          speed = (105 + Math.random() * 195) * grandScale;
         } else if (style === 'double') {
-          speed = (i % 2 === 0 ? 185 + Math.random() * 35 : 95 + Math.random() * 30) * scale;
+          speed = (i % 2 === 0 ? 235 + Math.random() * 45 : 130 + Math.random() * 35) * grandScale;
         } else {
-          speed = (75 + Math.random() * 175) * scale;
+          // Layered spherical shell distribution (looks 3D & full!)
+          const layer = Math.pow(Math.random(), 0.42);
+          speed = (110 + layer * 175) * grandScale;
         }
 
         let color;
@@ -573,7 +583,7 @@
         } else if (style === 'double' && i % 2 === 1) {
           color = effectivePalette[2] || '#ffffff';
         } else {
-          color = effectivePalette[Math.floor(Math.random() * effectivePalette.length)];
+          color = effectivePalette[i % effectivePalette.length];
         }
 
         this.particles.push({
@@ -581,16 +591,43 @@
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          drag: style === 'willow' ? 0.962 : 0.955,
-          gravity: style === 'willow' ? 148 : 96,
+          drag: style === 'willow' ? 0.964 : 0.958,
+          gravity: style === 'willow' ? 142 : 92,
           life: 0,
-          maxLife: (style === 'willow' ? 1.55 : 1.05) + Math.random() * 0.55,
+          maxLife: (style === 'willow' ? 1.85 : 1.38) + Math.random() * 0.5,
           color,
-          size: (style === 'willow' ? 2.2 : 2.1) + Math.random() * 1.4,
-          twinkle: style === 'willow' || Math.random() < 0.35,
+          size: (style === 'willow' ? 2.4 : 2.3) + Math.random() * 1.15,
+          twinkle: style === 'willow' || Math.random() < 0.42,
+          longRay: true,
           trail: [],
-          trailMax: style === 'willow' ? 10 : 6
+          trailMax: style === 'willow' ? 28 : 22
         });
+      }
+
+      // Contrasting luminous inner Pistil core sphere (like the pink/violet core inside gold rays in the video!)
+      if (hasPistilCore) {
+        const corePalette = this.randomPalette();
+        const coreCount = isMobile ? 28 : 44;
+        for (let i = 0; i < coreCount; i++) {
+          const angle = (i / coreCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.22;
+          const speed = (48 + Math.random() * 82) * grandScale;
+          this.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            drag: 0.948,
+            gravity: 54,
+            life: 0,
+            maxLife: 0.92 + Math.random() * 0.35,
+            color: corePalette[i % corePalette.length],
+            size: 2.0 + Math.random() * 0.9,
+            twinkle: true,
+            longRay: true,
+            trail: [],
+            trailMax: 9
+          });
+        }
       }
 
       if (this.onBurst) this.onBurst(style);
@@ -616,7 +653,7 @@
 
     update(dt) {
       // Spawn festive New Year's Eve fireworks (lively rhythmic waves, balanced & never overwhelming)
-      const maxParticles = this.width < 600 ? 390 : 680;
+      const maxParticles = this.width < 600 ? 520 : 960;
       if (!this.reducedMotion && !this.paused && this.intensity > 0) {
         this.launchCooldown -= dt;
         if (this.launchCooldown <= 0 && this.particles.length < maxParticles) {
@@ -799,22 +836,45 @@
         }
         if (alpha <= 0.02) continue;
 
-        if (p.trail.length > 1) {
-          const oldest = p.trail[0];
-          ctx.strokeStyle = p.color;
+        if (p.trail.length > 2) {
+          const len = p.trail.length;
+          const p0 = p.trail[0];
+          const p1 = p.trail[Math.floor(len * 0.38)];
+          const p2 = p.trail[Math.floor(len * 0.72)];
           ctx.lineCap = 'round';
-          ctx.globalAlpha = alpha * 0.42;
-          ctx.lineWidth = Math.max(0.9, p.size * 0.78);
+          ctx.lineJoin = 'round';
+
+          // Soft outer fading tail (p0 -> p1)
+          ctx.strokeStyle = p.color;
+          ctx.globalAlpha = alpha * (p.longRay ? 0.24 : 0.2);
+          ctx.lineWidth = Math.max(0.7, p.size * 0.45);
           ctx.beginPath();
-          ctx.moveTo(oldest.x, oldest.y);
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+
+          // Mid glowing arc (p1 -> p2)
+          ctx.globalAlpha = alpha * (p.longRay ? 0.56 : 0.42);
+          ctx.lineWidth = Math.max(1.0, p.size * 0.78);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+
+          // Bright leading streak (p2 -> head)
+          ctx.globalAlpha = alpha * (p.longRay ? 0.92 : 0.68);
+          ctx.lineWidth = Math.max(1.3, p.size * 1.05);
+          ctx.beginPath();
+          ctx.moveTo(p2.x, p2.y);
           ctx.lineTo(p.x, p.y);
           ctx.stroke();
         }
 
+        // White-hot glowing spark tip (gives that sharp radiant chrysanthemum gleam!)
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = p.longRay && progress < 0.45 ? '#fffdf5' : p.color;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, Math.max(0.8, p.size * (1 - progress * 0.35)), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, Math.max(0.9, p.size * (1 - progress * 0.35)), 0, Math.PI * 2);
         ctx.fill();
       }
 
