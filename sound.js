@@ -69,6 +69,7 @@
       this.youtubeStartSeconds = 0;
       this.musicStartSeconds = 0;
       this.musicEndSeconds = 0;
+      this.fireworkVolume = 0.65;
       this.musicVolume = 0.45;
       this.musicPlaying = false;
       this.melodyTimer = null;
@@ -461,6 +462,13 @@
       }
     }
 
+    setFireworkVolume(volume) {
+      const v = Math.max(0, Math.min(1, Number(volume)));
+      if (!Number.isNaN(v)) {
+        this.fireworkVolume = v;
+      }
+    }
+
     ensureContext() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -709,7 +717,7 @@
     }
 
     playFireworkLaunch() {
-      if (!this.enabled) return;
+      if (!this.enabled || this.fireworkVolume <= 0.001) return;
       const nowMs = performance.now();
       if (nowMs - this.lastLaunchTs < 420) return;
       this.lastLaunchTs = nowMs;
@@ -718,6 +726,7 @@
       if (!ctx || !this.whiteNoiseBuffer) return;
       const now = ctx.currentTime;
       const out = this.masterCompressor || ctx.destination;
+      const fwVol = this.fireworkVolume;
 
       // 1. Hollow mortar tube "THOOMP" when launching from the ground
       const mortar = ctx.createOscillator();
@@ -726,7 +735,7 @@
       mortar.frequency.setValueAtTime(145 + Math.random() * 25, now);
       mortar.frequency.exponentialRampToValueAtTime(48, now + 0.11);
       mortarGain.gain.setValueAtTime(0.0001, now);
-      mortarGain.gain.exponentialRampToValueAtTime(0.11, now + 0.006);
+      mortarGain.gain.exponentialRampToValueAtTime(0.11 * fwVol, now + 0.006);
       mortarGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
       mortar.connect(mortarGain);
       mortarGain.connect(out);
@@ -743,7 +752,7 @@
       bp.Q.value = 1.6;
       const fGain = ctx.createGain();
       fGain.gain.setValueAtTime(0.0001, now);
-      fGain.gain.exponentialRampToValueAtTime(0.022, now + 0.05);
+      fGain.gain.exponentialRampToValueAtTime(0.022 * fwVol, now + 0.05);
       fGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.44);
       fizz.connect(bp);
       bp.connect(fGain);
@@ -752,7 +761,7 @@
     }
 
     playFireworkBurst(style) {
-      if (!this.enabled) return;
+      if (!this.enabled || this.fireworkVolume <= 0.001) return;
       const nowMs = performance.now();
       if (style !== 'text' && nowMs - this.lastBurstTs < 115) return;
       this.lastBurstTs = nowMs;
@@ -762,7 +771,7 @@
       const now = ctx.currentTime;
       const out = this.masterCompressor || ctx.destination;
       const isGrand = style === 'text' || style === 'willow';
-      const power = isGrand ? 1.25 : 0.72 + Math.random() * 0.45;
+      const power = (isGrand ? 1.25 : 0.72 + Math.random() * 0.45) * this.fireworkVolume;
 
       // Stereo pan slightly left/right for wide night-sky realism
       let panner = null;
