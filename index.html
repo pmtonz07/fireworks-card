@@ -31,9 +31,40 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-theme="midnight-violet">
-  <!-- Night sky background + fireworks canvas -->
+  <!-- Night sky background + full moon + city skyline + fireworks canvas -->
   <div class="sky-backdrop" aria-hidden="true"></div>
+  <div class="full-moon" aria-hidden="true"></div>
   <canvas id="fireworks-canvas" aria-hidden="true"></canvas>
+  <div class="city-skyline" aria-hidden="true">
+    <svg viewBox="0 0 1440 210" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <!-- Distant hazy city layer -->
+      <path
+        class="skyline-back"
+        d="M0,210 L0,145 L32,145 L32,118 L58,118 L58,150 L92,150 L92,98 L128,98 L128,136 L168,136 L168,86 L205,86 L205,142 L250,142 L250,110 L292,110 L292,152 L338,152 L338,76 L374,76 L374,126 L422,126 L422,102 L464,102 L464,148 L512,148 L512,84 L558,84 L558,134 L610,134 L610,114 L652,114 L652,152 L702,152 L702,90 L748,90 L748,138 L800,138 L800,72 L846,72 L846,128 L896,128 L896,104 L942,104 L942,146 L988,146 L988,88 L1032,88 L1032,132 L1084,132 L1084,48 L1128,48 L1128,122 L1176,122 L1176,96 L1220,96 L1220,142 L1272,142 L1272,82 L1318,82 L1318,136 L1368,136 L1368,112 L1412,112 L1412,148 L1440,148 L1440,210 Z"
+      />
+      <!-- Foreground crisp skyline -->
+      <path
+        class="skyline-front"
+        d="M0,210 L0,165 L48,165 L48,132 L78,132 L78,172 L114,172 L114,122 L152,122 L152,162 L212,162 L212,136 L256,136 L256,170 L306,170 L306,112 L348,112 L348,164 L398,164 L398,138 L442,138 L442,174 L486,174 L486,118 L528,118 L528,166 L582,166 L582,140 L632,140 L632,174 L684,174 L684,126 L726,126 L726,168 L776,168 L776,106 L822,106 L822,162 L874,162 L874,134 L922,134 L922,172 L968,172 L968,124 L1012,124 L1012,164 L1068,164 L1068,78 L1106,78 L1106,62 L1116,62 L1116,78 L1132,78 L1132,158 L1188,158 L1188,126 L1238,126 L1238,168 L1292,168 L1292,116 L1338,116 L1338,162 L1388,162 L1388,138 L1440,138 L1440,210 Z"
+      />
+      <!-- Soft illuminated city windows -->
+      <g class="skyline-windows">
+        <rect x="122" y="134" width="4" height="5"/><rect x="132" y="134" width="4" height="5"/><rect x="122" y="148" width="4" height="5"/>
+        <rect x="140" y="148" width="4" height="5"/><rect x="224" y="148" width="4" height="5"/><rect x="236" y="156" width="4" height="5"/>
+        <rect x="316" y="124" width="4" height="5"/><rect x="328" y="124" width="4" height="5"/><rect x="322" y="138" width="4" height="5"/>
+        <rect x="334" y="150" width="4" height="5"/><rect x="496" y="130" width="4" height="5"/><rect x="510" y="142" width="4" height="5"/>
+        <rect x="694" y="138" width="4" height="5"/><rect x="708" y="148" width="4" height="5"/><rect x="786" y="118" width="4" height="5"/>
+        <rect x="798" y="126" width="4" height="5"/><rect x="808" y="140" width="4" height="5"/><rect x="886" y="146" width="4" height="5"/>
+        <rect x="978" y="136" width="4" height="5"/><rect x="992" y="146" width="4" height="5"/>
+        <!-- Iconic landmark tower lights (right side like reference video) -->
+        <rect x="1080" y="92" width="5" height="6"/><rect x="1094" y="92" width="5" height="6"/><rect x="1110" y="92" width="5" height="6"/>
+        <rect x="1080" y="108" width="5" height="6"/><rect x="1098" y="116" width="5" height="6"/><rect x="1114" y="124" width="5" height="6"/>
+        <rect x="1084" y="134" width="5" height="6"/><rect x="1102" y="142" width="5" height="6"/><rect x="1090" y="154" width="5" height="6"/>
+        <rect x="1200" y="138" width="4" height="5"/><rect x="1214" y="146" width="4" height="5"/><rect x="1304" y="128" width="4" height="5"/>
+        <rect x="1318" y="140" width="4" height="5"/><rect x="1400" y="150" width="4" height="5"/>
+      </g>
+    </svg>
+  </div>
 
   <!-- Subtle top-right floating controls -->
   <header class="top-controls" aria-label="ตัวควบคุมการ์ด">
@@ -69,10 +100,10 @@
 
   <!-- Main stage container -->
   <main class="stage-root" id="stage-root">
-    <!-- STAGE 0: Intro / Teaser Gate before 3-2-1 -->
+    <!-- STAGE 0: Intro / Interactive Sparkler Gate before 3-2-1 -->
     <section class="stage stage--intro" id="stage-intro">
       <div class="intro-content">
-        <div class="intro-sparkle" aria-hidden="true">
+        <div class="intro-sparkle" id="intro-star-emblem" aria-hidden="true">
           <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
             <path
               d="M24 3 C25.6 15.8 32.2 22.4 45 24 C32.2 25.6 25.6 32.2 24 45 C22.4 32.2 15.8 25.6 3 24 C15.8 22.4 22.4 15.8 24 3 Z"
@@ -81,9 +112,19 @@
           </svg>
         </div>
         <h1 class="intro-title" id="intro-title">มีอะไรอยากให้ดู...</h1>
-        <p class="intro-subtitle" id="intro-subtitle">ลองเปิดเสียงเบาๆ แล้วค่อยกดเริ่มนะ</p>
+        <p class="intro-subtitle" id="intro-subtitle">ลากไม้ขีดไฟไปจุดปลายไฟเย็นตรงกลาง</p>
+
+        <!-- Interactive Sparkler Canvas (Drag matchstick to sparkler tip or tap to light!) -->
+        <div class="sparkler-box" id="sparkler-box">
+          <canvas
+            id="sparkler-canvas"
+            role="application"
+            aria-label="ลากไม้ขีดไฟไปจุดปลายไฟเย็นตรงกลาง หรือแตะเพื่อจุด"
+          ></canvas>
+        </div>
+
         <button id="btn-begin-experience" class="gold-cta-btn intro-start-btn" type="button">
-          <span id="intro-button-label">พร้อมแล้ว เริ่มเลย ✨</span>
+          <span id="intro-button-label">หรือกดเริ่มเลย ✨</span>
         </button>
       </div>
     </section>
@@ -224,10 +265,14 @@
 
       <!-- Intro Screen Copy (before 3-2-1) -->
       <div class="editor-section">
-        <label class="editor-label">หน้าแรกก่อนเริ่ม (ก่อนนับ 3-2-1)</label>
+        <label class="editor-label">หน้าแรกก่อนเริ่ม (จุดไฟเย็น & ก่อนนับ 3-2-1)</label>
         <label class="checkbox-row">
           <input type="checkbox" id="checkbox-intro" checked />
           <span>แสดงหน้ากดเริ่ม (“มีอะไรอยากให้ดู...”) ก่อนนับถอยหลัง</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="checkbox-sparkler" checked />
+          <span>✨ เปิดลูกเล่นลากไม้ขีดไฟจุดไฟเย็น (เหมือนในคลิป)</span>
         </label>
         <div class="field-group">
           <label class="field-sublabel" for="input-intro-title">ข้อความชวนดู</label>
