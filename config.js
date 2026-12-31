@@ -1,4 +1,13 @@
 /**
+ * การตั้งค่าเชื่อมต่อ Supabase สำหรับสร้างลิงก์แชร์สั้น (รองรับรูปคู่ + ไฟล์ MP3)
+ */
+window.SUPABASE_CONFIG = {
+  url: 'https://dlglokknyhlxllrilzci.supabase.co',
+  publishableKey: 'sb_publishable_AoU5mFmR1iF6OOO1GKSUkQ_0F8jQx-q',
+  bucket: 'card-media'
+};
+
+/**
  * การตั้งค่าเริ่มต้นของการ์ดอวยพร (แก้ไขค่าเริ่มต้นได้ที่นี่ หรือแก้ไขผ่านปุ่ม "แก้ไขการ์ด" บนหน้าเว็บได้เลย)
  */
 window.CARD_PRESET_ARTWORKS = {
