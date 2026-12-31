@@ -469,7 +469,11 @@
 
     el.cardTitle.textContent = config.cardTitle;
     el.letterSignature.textContent = config.signature;
-    document.title = `${config.openingTitle} ${config.openingSubtitle || ''}`.trim();
+    const cleanTabTitle =
+      currentStage === 'intro' || !currentStage
+        ? `${config.introTitle || 'มีอะไรอยากให้ดู...'} ✨`
+        : `${config.openingTitle || 'การ์ดอวยพร'}${config.openingSubtitle ? ' ' + config.openingSubtitle : ''}`;
+    document.title = cleanTabTitle.trim();
   }
 
   async function startExperience(skipIntro = false) {
@@ -601,6 +605,7 @@
     stages.opening.classList.remove('is-active');
     void stages.opening.offsetWidth;
     setStage('opening');
+    document.title = `${config.openingTitle || 'การ์ดอวยพร'}${config.openingSubtitle ? ' ' + config.openingSubtitle : ''}`.trim();
     fireworks.setIntensity(1.38);
     fireworks.celebrationSalvo(6);
     if (sound.enabled && !sound.musicPlaying) {
