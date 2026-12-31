@@ -1425,7 +1425,7 @@ body.view-only #btn-card-edit {
 /* Toast Notification */
 .toast {
   position: fixed;
-  bottom: 84px;
+  top: 62px;
   left: 50%;
   z-index: 80;
   max-width: calc(100vw - 32px);
@@ -1437,7 +1437,7 @@ body.view-only #btn-card-edit {
   color: #fff9ec;
   font-size: 0.86rem;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-  transform: translate(-50%, 16px);
+  transform: translate(-50%, -12px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s ease, transform 0.25s ease;
